@@ -51,8 +51,9 @@ LANGUAGE_RULES: list[tuple[str, str, str, str, re.Pattern]] = [
      re.compile(r"\b(urgent(ly)?|immediately|within (24|48) hours|act now|final (notice|warning|reminder)|"
                 r"expires? (today|soon)|last chance|right away|as soon as possible|asap)\b", re.I)),
     ("threat", 'Fear of losing access or getting into trouble is the most common phishing lever.', "medium", "Threatens negative consequences",
-     re.compile(r"\b(suspend(ed)?|locked|terminat(e|ed|ion)|disabled?|legal action|penalt(y|ies)|"
-                r"court|arrest|fine[sd]?|unusual (sign-?in|activity)|compromised)\b", re.I)),
+     re.compile(r"\b((account|mailbox|service|access) (will be |has been |is )?(suspended|locked|terminated|"
+                r"disabled|deactivated|closed|deleted)|legal action|penalt(y|ies) (will|may)|arrest|"
+                r"unusual (sign-?in|activity)|(has been|was) compromised|permanently (deleted|lost|disabled))\b", re.I)),
     ("credentials", 'Banks, HMRC and IT departments never ask you to confirm passwords or card details via an email link.', "high", "Asks you to confirm credentials or personal details",
      re.compile(r"\b(verify|confirm|update|validate|re-?activate)\b.{0,40}\b(account|password|identity|"
                 r"details|login|credentials|bank|card|payment information)\b", re.I)),
@@ -65,6 +66,14 @@ LANGUAGE_RULES: list[tuple[str, str, str, str, re.Pattern]] = [
     ("secrecy", 'Fraudsters isolate you from colleagues who might spot the scam. Verify through a known channel.', "medium", "Asks you to keep it secret or bypass normal process",
      re.compile(r"\b(keep (this )?(confidential|between us)|don'?t tell|do not (call|contact)|"
                 r"i'?m in a meeting|can'?t talk)\b", re.I)),
+    ("account-lure", "These are the stock stories used to steal mailbox passwords: an expiring password, a full "
+     "mailbox, messages 'held' on a server, or a strange sign-in. Check by logging in yourself, not via the link.",
+     "medium", "Uses a classic account-takeover story",
+     re.compile(r"\b(password (has |is |will )?(expir\w*|reset required)|(mailbox|storage|quota) (is |has )?"
+                r"(full|almost full|exceeded|limit)|(pending|unreceived|undelivered|held|quarantined|suspended|"
+                r"failed|blocked) (incoming )?(e-?mails?|messages|deliver(y|ies))|e-?mails? (are |were )?(stuck|"
+                r"held|pending|on hold)|new (device|location) sign|sign-?in (attempt|alert)|"
+                r"verify your (e-?mail|mailbox|account) (address|ownership)|keep (the )?same password)\b", re.I)),
     ("generic", 'Organisations you have an account with usually know your name.', "low", "Uses a generic greeting instead of your name",
      re.compile(r"^\s*(dear (customer|user|client|member|sir/madam|valued customer|account holder))\b",
                 re.I | re.M)),
@@ -79,9 +88,14 @@ class _LinkExtractor(HTMLParser):
         self._href: str | None = None
         self._text: list[str] = []
         self.text_chunks: list[str] = []
+        self._skip = 0  # inside <style>/<script>: not visible text
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if tag in ("style", "script"):
+            self._skip += 1
+        elif tag in ("p", "br", "div", "tr", "li", "h1", "h2", "h3", "table"):
+            self.text_chunks.append("\n")
         if tag == "a" and a.get("href"):
             self._href, self._text = a["href"], []
         elif tag == "form":
@@ -90,11 +104,15 @@ class _LinkExtractor(HTMLParser):
             self.forms.append("password-field")
 
     def handle_endtag(self, tag):
+        if tag in ("style", "script") and self._skip:
+            self._skip -= 1
         if tag == "a" and self._href is not None:
             self.links.append((self._href, "".join(self._text).strip()))
             self._href = None
 
     def handle_data(self, data):
+        if self._skip:
+            return
         self.text_chunks.append(data)
         if self._href is not None:
             self._text.append(data)
@@ -154,13 +172,19 @@ def analyze_message(msg: EmailMessage) -> Report:
     extractor = _LinkExtractor()
     if html:
         extractor.feed(html)
-    text = plain or " ".join(extractor.text_chunks)
+    text = plain or re.sub(r"[ \t]*\n\s*", "\n", " ".join(extractor.text_chunks)).strip()
     _check_links(report, plain, extractor, from_dom)
     _check_forms(report, extractor)
     _check_attachments(msg, report)
-    _check_language(report, subject + "\n" + text)
-    _check_brand_context(report, subject + "\n" + text, from_dom)
-    report.meta["links_found"] = len(extractor.links) + len(URL_RE.findall(plain))
+    body = subject + "\n" + text
+    _check_language(report, body)
+    _check_brand_context(report, body, from_dom)
+    links = [{"text": t[:120], "href": h[:300], "host": _host(h)} for h, t in extractor.links
+             if h.lower().startswith(("http", "www."))]
+    links += [{"text": "", "href": u[:300], "host": _host(u)} for u in URL_RE.findall(plain)]
+    report.meta["links_found"] = len(links)
+    report.meta["links"] = links[:60]
+    report.meta["body"] = body[:20000]  # plain text only: the UI never renders the email's HTML
     return report
 
 
@@ -190,7 +214,7 @@ def _check_sender(msg, report: Report, from_name: str, from_addr: str, from_dom:
                    "The cryptographic signature is broken, so the message may have been altered or forged.",
                    f"dkim={auth['dkim']}")
     if not auth:
-        report.add("no-auth", "low", "No authentication results",
+        report.add("no-auth", "info", "No authentication results",
                    "The email carries no SPF/DKIM/DMARC results, so we cannot confirm who really sent it.")
 
     imp = check_impersonation(from_dom)
@@ -199,7 +223,9 @@ def _check_sender(msg, report: Report, from_name: str, from_addr: str, from_dom:
                    f"The email claims to come from '{from_dom}', a {imp.technique} of the real domain "
                    f"'{imp.brand_domain}'. {imp.detail}.", from_addr)
 
-    reply_to = [a for _, a in getaddresses([str(h) for h in msg.get_all("Reply-To", []) or []])]
+    # Mailing lists (RFC 2369/2919 List-Id, List-Post) legitimately rewrite Reply-To and the envelope sender.
+    is_list = bool(msg.get("List-Id") or msg.get("List-Post"))
+    reply_to = [] if is_list else [a for _, a in getaddresses([str(h) for h in msg.get_all("Reply-To", []) or []])]
     for addr in reply_to:
         rdom = _domain_of(addr)
         if rdom and from_dom and registrable(rdom) != registrable(from_dom):
@@ -210,10 +236,28 @@ def _check_sender(msg, report: Report, from_name: str, from_addr: str, from_dom:
     rp = parseaddr(str(msg.get("Return-Path", "")))[1]
     rp_dom = _domain_of(rp)
     if rp_dom and from_dom and registrable(rp_dom) != registrable(from_dom) and auth.get("dmarc") != "pass":
-        report.add("return-path", "low", "Envelope sender differs from From address",
+        report.add("return-path", "info", "Envelope sender differs from From address",
                    "The technical sender (Return-Path) belongs to a different organisation than the visible "
                    "From address. Legitimate mailing services do this too, so treat it as a weak signal.",
                    f"{from_dom} vs {rp_dom}")
+
+    # "IT department" impersonation: the display name or subject uses *your own* organisation's domain,
+    # but the message comes from somewhere else ("monkey.org Server Admin" <info@random.example>).
+    rcpt = [_domain_of(a) for _, a in getaddresses([str(h) for h in msg.get_all("To", []) or []])]
+    rcpt_doms = {registrable(d) for d in rcpt if d} - {registrable(from_dom)} if from_dom else set()
+    for rd in sorted(rcpt_doms):
+        if re.search(rf"(?<![\w.-]){re.escape(rd)}(?![\w-])", from_name or "", re.I):
+            report.add("display-name-recipient", "high", "Pretends to be your own organisation",
+                       f"The sender's name uses your domain '{rd}', but the email comes from '{from_dom}', "
+                       "an outside address. Fake 'IT support' or 'mail server' notices use this trick.",
+                       f"'{from_name}' <{from_addr}>")
+            break
+        subj = str(msg.get("Subject", ""))
+        if re.search(rf"[\w.+-]+@{re.escape(rd)}\b", subj, re.I):
+            report.add("recipient-in-subject", "medium", "Subject line contains your email address",
+                       "Automated phishing kits paste the victim's address into the subject to look "
+                       "personalised. Real services address you by name.", subj[:120])
+            break
 
     # Display-name spoofing: "PayPal Support <random@gmail.com>" or "ceo@company.com <x@evil>"
     if from_name:
@@ -278,7 +322,7 @@ def _check_url(report: Report, url: str, visible: str, from_dom: str, seen: set)
                        f"The link says '{shown.group(0)}' but actually goes to '{host}'. Hover before you click.",
                        f"text='{visible[:80]}' href='{url[:120]}'")
     if parts.scheme == "http" and re.search(r"log-?in|sign-?in|verify|account|password|secure", url, re.I):
-        report.add("http-login", "medium", "Login-style page served without encryption",
+        report.add("http-login", "low", "Login-style page served without encryption",
                    "Genuine login pages always use HTTPS.", url)
 
 
@@ -296,9 +340,14 @@ def _check_links(report: Report, plain: str, extractor: _LinkExtractor, from_dom
 
 
 def _check_forms(report: Report, extractor: _LinkExtractor) -> None:
-    if extractor.forms:
-        report.add("embedded-form", "high", "Email contains a form or password field",
+    if "password-field" in extractor.forms:
+        report.add("embedded-form", "high", "Email contains a password field",
                    "Legitimate organisations never ask you to type a password directly into an email.",
+                   ", ".join(f for f in extractor.forms if f)[:120])
+    elif extractor.forms:
+        report.add("embedded-form", "low", "Email contains a form",
+                   "Data typed into a form inside an email is sent straight to whoever wrote it. Newsletters "
+                   "sometimes include search boxes, but never enter personal details this way.",
                    ", ".join(f for f in extractor.forms if f)[:120])
 
 
@@ -339,13 +388,17 @@ def _check_attachments(msg: EmailMessage, report: Report) -> None:
 
 def _check_language(report: Report, text: str) -> None:
     hits = 0
+    spans = []
     for check, explanation, sev, title, rx in LANGUAGE_RULES:
-        m = rx.search(text)
+        found = list(rx.finditer(text[:20000]))
+        spans += [{"start": x.start(), "end": x.end(), "check": f"lang-{check}", "severity": sev} for x in found]
+        m = found[0] if found else None
         if m:
             hits += 1
             report.add(f"lang-{check}", sev, title, explanation,
                        f"“{m.group(0).strip()[:80]}”")
     report.meta["pressure_tactics"] = hits
+    report.meta["spans"] = sorted(spans, key=lambda s: s["start"])[:200]
 
 
 def _check_brand_context(report: Report, text: str, from_dom: str) -> None:

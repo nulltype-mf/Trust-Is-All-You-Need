@@ -14,9 +14,13 @@ This is a deliberately small, C2PA-inspired scheme:
 * ``verify`` recomputes the hash, checks the signature and looks the key up
   in the trust store. Results: VERIFIED, VALID BUT UNTRUSTED, TAMPERED, INVALID or UNSIGNED.
 
-A manifest can also point to a ``parent`` manifest hash, giving an edit
-history chain (original photo -> cropped -> captioned) where every step is
-signed by whoever made it.
+A manifest can also name a ``parent``: the SHA-256 of the content it was derived
+from. That gives an edit-history chain (original photo -> cropped -> captioned)
+where every step is signed by whoever made it; :func:`verify_chain` walks it.
+
+Important limit, shown to users: a VERIFIED result proves *who* published the
+bytes and that they are unchanged. It does not prove the publisher's claims
+are true. Identity and integrity are checked; claims are only attributed.
 """
 
 from __future__ import annotations
@@ -87,23 +91,28 @@ def sha256_file(path: str | Path) -> str:
     return h.hexdigest()
 
 
-def sign_file(path: str | Path, key_path: str | Path, publisher: str, claims: dict | None = None,
-              parent: str | None = None) -> Path:
-    path = Path(path)
-    priv = load_private(key_path)
+def sign_bytes(data: bytes, priv: Ed25519PrivateKey, publisher: str, file_name: str, claims: dict | None = None,
+               parent: str | None = None, signed_at: int | None = None) -> dict:
+    """Return a signed manifest document for ``data``."""
     pub = priv.public_key()
     body = {
         "version": VERSION,
-        "file_name": path.name,
-        "sha256": sha256_file(path),
-        "size": path.stat().st_size,
+        "file_name": file_name,
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "size": len(data),
         "publisher": publisher,
-        "signed_at": int(time.time()),
+        "signed_at": int(time.time() if signed_at is None else signed_at),
         "claims": claims or {},
         "parent": parent,
         "public_key": _b64(pub.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)),
     }
-    manifest = {"manifest": body, "signature": _b64(priv.sign(canonical(body)))}
+    return {"manifest": body, "signature": _b64(priv.sign(canonical(body)))}
+
+
+def sign_file(path: str | Path, key_path: str | Path, publisher: str, claims: dict | None = None,
+              parent: str | None = None) -> Path:
+    path = Path(path)
+    manifest = sign_bytes(path.read_bytes(), load_private(key_path), publisher, path.name, claims, parent)
     out = path.with_name(path.name + MANIFEST_SUFFIX)
     out.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
     return out
@@ -112,16 +121,21 @@ def sign_file(path: str | Path, key_path: str | Path, publisher: str, claims: di
 class TrustStore:
     """JSON file mapping fingerprint -> publisher record. Readers decide whom they trust."""
 
-    def __init__(self, path: str | Path):
-        self.path = Path(path)
-        self.entries: dict[str, dict] = json.loads(self.path.read_text()) if self.path.exists() else {}
+    def __init__(self, path: str | Path | None = None):
+        self.path = Path(path) if path else None
+        self.entries: dict[str, dict] = (json.loads(self.path.read_text())
+                                         if self.path and self.path.exists() else {})
+
+    def add_key(self, name: str, public_key_b64: str) -> dict:
+        fp = fingerprint(pub_from_b64(public_key_b64))
+        self.entries[fp] = {"name": name, "public_key": public_key_b64}
+        if self.path:
+            self.path.write_text(json.dumps(self.entries, indent=2))
+        return {"fingerprint": fp, **self.entries[fp]}
 
     def add(self, pub_json_path: str | Path) -> dict:
         rec = json.loads(Path(pub_json_path).read_text())
-        fp = fingerprint(pub_from_b64(rec["public_key"]))
-        self.entries[fp] = {"name": rec["name"], "public_key": rec["public_key"]}
-        self.path.write_text(json.dumps(self.entries, indent=2))
-        return {"fingerprint": fp, **self.entries[fp]}
+        return self.add_key(rec["name"], rec["public_key"])
 
     def lookup(self, fp: str) -> dict | None:
         return self.entries.get(fp)
@@ -146,6 +160,16 @@ def verify_file(path: str | Path, trust: TrustStore | None = None, manifest_path
         return Verification("UNSIGNED", "No provenance manifest. Origin unknown: treat with caution.")
     try:
         doc = json.loads(mpath.read_text(encoding="utf-8"))
+    except ValueError as e:
+        return Verification("INVALID", f"Manifest is malformed: {e}")
+    return verify_bytes(path.read_bytes(), doc, trust)
+
+
+def verify_bytes(data: bytes, doc: dict | None, trust: TrustStore | None = None) -> Verification:
+    """Check, in order: manifest present, signature valid, content hash, key trusted."""
+    if not doc:
+        return Verification("UNSIGNED", "No provenance manifest. Origin unknown: treat with caution.")
+    try:
         body, sig = doc["manifest"], base64.b64decode(doc["signature"])
         pub = pub_from_b64(body["public_key"])
     except (KeyError, ValueError, TypeError) as e:
@@ -156,7 +180,7 @@ def verify_file(path: str | Path, trust: TrustStore | None = None, manifest_path
     except InvalidSignature:
         return Verification("INVALID", "Signature does not match the manifest. The manifest itself was forged "
                             "or edited.", body, fp)
-    actual = sha256_file(path)
+    actual = hashlib.sha256(data).hexdigest()
     if actual != body["sha256"]:
         return Verification("TAMPERED", f"File content changed after '{body['publisher']}' signed it "
                             f"(expected sha256 {body['sha256'][:16]}..., got {actual[:16]}...).", body, fp)
@@ -169,3 +193,46 @@ def verify_file(path: str | Path, trust: TrustStore | None = None, manifest_path
     return Verification("UNTRUSTED", f"Intact and validly signed, but key {fp} (claims to be "
                         f"'{body['publisher']}') is not in your trust store. Anyone can make a key: "
                         "check the fingerprint against the publisher's official channels.", body, fp)
+
+
+RANK = {"VERIFIED": 0, "UNTRUSTED": 1, "UNSIGNED": 2, "TAMPERED": 3, "INVALID": 4, "BROKEN": 5}
+
+
+@dataclass
+class ChainStep:
+    name: str
+    verification: Verification
+    parent_found: bool | None  # None = no parent claimed (an original)
+
+
+def verify_chain(items: list[tuple[str, bytes, dict | None]], trust: TrustStore | None = None) -> tuple[str, list[ChainStep]]:
+    """Verify an edit history, newest item first: ``[(name, data, manifest), ...]``.
+
+    Starting from the first item, follow each manifest's ``parent`` hash to the
+    item whose content has that hash (or whose manifest declares it, in which
+    case that item will verify as TAMPERED). The chain status is the worst
+    step; a parent that is claimed but cannot be found is ``BROKEN``.
+    """
+    by_hash = {}
+    for name, data, doc in items:  # declared hashes first, so a modified parent is still found (and fails)
+        declared = (doc or {}).get("manifest", {}).get("sha256") if isinstance(doc, dict) else None
+        if isinstance(declared, str):
+            by_hash.setdefault(declared, (name, data, doc))
+    for name, data, doc in items:
+        by_hash[hashlib.sha256(data).hexdigest()] = (name, data, doc)
+    steps: list[ChainStep] = []
+    name, data, doc = items[0]
+    seen = set()
+    while True:
+        v = verify_bytes(data, doc, trust)
+        parent = (v.manifest or {}).get("parent") if v.status != "INVALID" else None
+        found = None if not parent else parent in by_hash
+        steps.append(ChainStep(name, v, found))
+        if not parent or not found or parent in seen:
+            break
+        seen.add(parent)
+        name, data, doc = by_hash[parent]
+    worst = max((RANK[s.verification.status] for s in steps), default=RANK["UNSIGNED"])
+    if any(s.parent_found is False for s in steps):
+        worst = max(worst, RANK["BROKEN"])
+    return next(k for k, r in RANK.items() if r == worst), steps

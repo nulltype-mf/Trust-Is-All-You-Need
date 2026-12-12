@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="440" viewBox="0 0 560 440" font-family="system-ui,Segoe UI,sans-serif" font-size="12">
+<rect width="560" height="440" fill="#ffffff"/>
+<line x1="64.0" y1="24" x2="64.0" y2="384" stroke="#ececec"/>
+<line x1="64" y1="384.0" x2="536" y2="384.0" stroke="#ececec"/>
+<text x="64.0" y="402" text-anchor="middle" fill="#666666">0.0</text>
+<text x="56" y="388.0" text-anchor="end" fill="#666666">0.0</text>
+<line x1="158.4" y1="24" x2="158.4" y2="384" stroke="#ececec"/>
+<line x1="64" y1="312.0" x2="536" y2="312.0" stroke="#ececec"/>
+<text x="158.4" y="402" text-anchor="middle" fill="#666666">0.2</text>
+<text x="56" y="316.0" text-anchor="end" fill="#666666">0.2</text>
+<line x1="252.8" y1="24" x2="252.8" y2="384" stroke="#ececec"/>
+<line x1="64" y1="240.0" x2="536" y2="240.0" stroke="#ececec"/>
+<text x="252.8" y="402" text-anchor="middle" fill="#666666">0.4</text>
+<text x="56" y="244.0" text-anchor="end" fill="#666666">0.4</text>
+<line x1="347.2" y1="24" x2="347.2" y2="384" stroke="#ececec"/>
+<line x1="64" y1="168.0" x2="536" y2="168.0" stroke="#ececec"/>
+<text x="347.2" y="402" text-anchor="middle" fill="#666666">0.6</text>
+<text x="56" y="172.0" text-anchor="end" fill="#666666">0.6</text>
+<line x1="441.6" y1="24" x2="441.6" y2="384" stroke="#ececec"/>
+<line x1="64" y1="95.99999999999999" x2="536" y2="95.99999999999999" stroke="#ececec"/>
+<text x="441.6" y="402" text-anchor="middle" fill="#666666">0.8</text>
+<text x="56" y="99.99999999999999" text-anchor="end" fill="#666666">0.8</text>
+<line x1="536.0" y1="24" x2="536.0" y2="384" stroke="#ececec"/>
+<line x1="64" y1="24.0" x2="536" y2="24.0" stroke="#ececec"/>
+<text x="536.0" y="402" text-anchor="middle" fill="#666666">1.0</text>
+<text x="56" y="28.0" text-anchor="end" fill="#666666">1.0</text>
+<line x1="64" y1="384" x2="536" y2="24" stroke="#d0d0d0" stroke-dasharray="4 4"/>
+<text x="300.0" y="426" text-anchor="middle" fill="#666666">False-positive rate (legitimate mail flagged)</text>
+<text transform="translate(16 204.0) rotate(-90)" text-anchor="middle" fill="#666666">True-positive rate (phishing caught)</text>
+<path d="M64.0,384.0 L64.0,384.0 L64.7,371.3 L64.7,370.5 L64.7,368.3 L65.1,362.3 L65.6,362.3 L65.6,361.5 L65.6,360.0 L67.8,360.0 L68.0,358.6 L68.0,354.8 L68.4,351.1 L69.3,351.1 L70.0,351.1 L70.0,344.3 L70.7,342.8 L74.7,339.1 L74.7,338.3 L74.7,337.6 L75.8,333.9 L76.5,327.9 L76.7,327.9 L76.7,326.4 L76.7,307.7 L88.5,306.9 L91.4,306.2 L93.1,301.7 L94.3,294.9 L100.7,294.9 L100.7,277.0 L100.7,253.0 L197.7,241.0 L210.8,214.9 L227.0,214.9 L227.0,157.2 L430.8,154.2 L536.0,128.0 L536.0,24.0 L536.0,24.0" fill="none" stroke="#9a9a9a" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="M64.0,384.0 L64.0,384.0 L64.2,361.5 L64.2,360.8 L64.2,355.6 L64.2,349.6 L64.2,340.6 L64.4,340.6 L64.4,336.8 L64.4,333.1 L64.4,330.1 L64.4,312.9 L64.4,306.9 L64.4,306.2 L64.4,305.4 L64.7,300.2 L65.8,296.4 L66.0,296.4 L66.2,287.5 L66.4,251.5 L66.7,251.5 L67.1,247.8 L68.0,243.3 L69.1,243.3 L70.7,227.6 L72.9,198.4 L74.0,196.1 L77.6,167.7 L82.7,167.7 L113.6,110.8 L118.7,110.1 L152.8,89.9 L536.0,24.0 L536.0,24.0" fill="none" stroke="#257de0" stroke-width="2"/>
+<circle cx="77.6" cy="167.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<path d="M64.0,384.0 L64.0,384.0 L64.2,363.8 L64.2,363.0 L64.2,357.1 L64.2,353.3 L64.2,345.8 L64.4,345.8 L64.4,342.8 L64.4,341.3 L64.4,340.6 L64.4,325.6 L64.4,318.9 L64.4,318.1 L64.7,314.4 L65.8,308.4 L66.0,308.4 L66.2,300.2 L66.4,266.5 L66.7,266.5 L67.1,264.2 L68.0,259.8 L69.1,259.8 L70.7,244.8 L72.9,211.9 L74.0,209.6 L77.6,184.2 L82.7,184.2 L113.6,131.0 L118.7,130.3 L152.8,102.6 L536.0,24.0 L536.0,24.0" fill="none" stroke="#f47230" stroke-width="2"/>
+<circle cx="77.6" cy="184.2" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<line x1="286" y1="298" x2="308" y2="298" stroke="#9a9a9a" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="316" y="302" fill="#191919">v1 baseline, AUC 0.545</text>
+<line x1="286" y1="318" x2="308" y2="318" stroke="#257de0" stroke-width="2"/>
+<text x="316" y="322" fill="#191919">PhishGuard v2, AUC 0.866</text>
+<line x1="286" y1="338" x2="308" y2="338" stroke="#f47230" stroke-width="2"/>
+<text x="316" y="342" fill="#191919">v2 content-only, AUC 0.843</text>
+<text x="286" y="362" fill="#666666">dots = operating point at score ≥ 25</text>
+</svg>

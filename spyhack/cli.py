@@ -98,6 +98,24 @@ def cmd_truth_verify(a) -> int:
     return 0 if v.ok else 1
 
 
+def cmd_truth_chain(a) -> int:
+    from .truthlens.provenance import MANIFEST_SUFFIX, TrustStore, verify_chain
+
+    items = []
+    for f in a.files:
+        path = Path(f)
+        m = path.with_name(path.name + MANIFEST_SUFFIX)
+        items.append((path.name, path.read_bytes(), json.loads(m.read_text(encoding="utf-8")) if m.exists() else None))
+    status, steps = verify_chain(items, TrustStore(a.store))
+    colour = {"VERIFIED": "\033[32m", "UNTRUSTED": "\033[33m"}.get(status, "\033[31m")
+    print(f"chain: {colour}{status}\033[0m")
+    for i, st in enumerate(steps):
+        v = st.verification
+        link = {None: "original (no parent)", True: "parent found", False: "PARENT MISSING"}[st.parent_found]
+        print(f"  {'  ' * i}{'└─ ' if i else ''}{st.name}: {v.status}, {link}\n  {'  ' * i}   {v.message}")
+    return 0 if status == "VERIFIED" else 1
+
+
 # --------------------------------------------------------------------- darkmesh
 def _home(a) -> Path:
     return Path(a.home or Path.home() / ".darkmesh")
@@ -131,6 +149,34 @@ def cmd_mesh_sim(a) -> int:
     from .darkmesh.sim import main
 
     main(colour=not a.no_colour)
+    return 0
+
+
+# -------------------------------------------------------------------- benchmark
+def cmd_bench_fetch(a) -> int:
+    from .phishguard.benchmark import fetch
+
+    print("Downloading public corpora (about 45 MB): Nazario phishing (CC BY 4.0) and SpamAssassin ham.")
+    print("These are real phishing emails. They are parsed in memory only; never open or forward them.")
+    fetch(Path(a.out) / "data")
+    return 0
+
+
+def cmd_bench_run(a) -> int:
+    from .phishguard.benchmark import run, write_reports
+
+    out = Path(a.out)
+    if not (out / "data").exists():
+        print(f"no corpus in {out / 'data'}; run 'spyhack bench fetch' first")
+        return 1
+    results = run(out / "data")
+    write_reports(results, out)
+    t = results["test"]
+    for th in (25, 60):
+        m = t["metrics"][th]
+        print(f"  held-out test, score >= {th}: precision {m['precision']:.3f}  recall {m['recall']:.3f}  "
+              f"FPR {m['fpr']:.3f}")
+    print(f"  ROC AUC (test) {t['auc']:.3f}\n  wrote {out / 'RESULTS.md'}, roc.svg, results.json")
     return 0
 
 
@@ -180,6 +226,10 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--store", default="trust.json")
     v.add_argument("--manifest")
     v.set_defaults(fn=cmd_truth_verify)
+    cn = ts.add_parser("chain", help="verify an edit history: newest file first, parents found by hash")
+    cn.add_argument("files", nargs="+")
+    cn.add_argument("--store", default="trust.json")
+    cn.set_defaults(fn=cmd_truth_chain)
 
     me = sub.add_parser("mesh", help="DarkMesh: offline decentralised messaging")
     ms = me.add_subparsers(dest="action", required=True)
@@ -197,7 +247,15 @@ def build_parser() -> argparse.ArgumentParser:
     sm.add_argument("--no-colour", action="store_true")
     sm.set_defaults(fn=cmd_mesh_sim)
 
-    w = sub.add_parser("web", help="local web UI for PhishGuard and TruthLens")
+    be = sub.add_parser("bench", help="PhishGuard benchmark on public labelled corpora")
+    bs = be.add_subparsers(dest="action", required=True)
+    for name, fn, hlp in (("fetch", cmd_bench_fetch, "download the corpora into <out>/data (gitignored)"),
+                          ("run", cmd_bench_run, "score every email; write RESULTS.md, roc.svg, results.json")):
+        b = bs.add_parser(name, help=hlp)
+        b.add_argument("--out", default="benchmarks")
+        b.set_defaults(fn=fn)
+
+    w = sub.add_parser("web", help="local web dashboard: PhishGuard, TruthLens and the DarkMesh live map")
     w.add_argument("--host", default="127.0.0.1")
     w.add_argument("--port", type=int, default=8026)
     w.set_defaults(fn=cmd_web)

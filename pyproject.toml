@@ -19,5 +19,8 @@ spyhack = "spyhack.cli:main"
 [tool.setuptools.packages.find]
 include = ["spyhack*"]
 
+[tool.setuptools.package-data]
+"spyhack.web" = ["static/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

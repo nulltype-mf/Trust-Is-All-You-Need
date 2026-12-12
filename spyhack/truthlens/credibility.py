@@ -70,8 +70,11 @@ def analyze_text(text: str, source_url: str | None = None) -> Report:
     words = re.findall(r"[A-Za-z']+", text)
     n = max(1, len(words))
 
+    spans = []
     for check, sev, title, expl, rx in RULES:
-        matches = {m.group(0).strip() for m in rx.finditer(text)}
+        found = list(rx.finditer(text))
+        spans += [{"start": m.start(), "end": m.end(), "check": check, "severity": sev} for m in found]
+        matches = {m.group(0).strip() for m in found}
         if matches:
             report.add(check, sev, title, expl, ", ".join(f"“{m}”" for m in sorted(matches)[:4]))
 
@@ -107,7 +110,8 @@ def analyze_text(text: str, source_url: str | None = None) -> Report:
                        f"'{decode_idn(host)}' is a lookalike ({imp.technique}) of '{imp.brand_domain}'. Fake "
                        "news sites copy the look and name of trusted outlets.", url)
     report.meta.update(words=len(words), links=len(seen),
-                       sources=sorted({registrable(h) for h in seen}), checklist=CHECKLIST)
+                       sources=sorted({registrable(h) for h in seen}), checklist=CHECKLIST,
+                       spans=sorted(spans, key=lambda s: s["start"])[:200])
     return report
 
 

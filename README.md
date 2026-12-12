@@ -4,11 +4,13 @@
 
 **Abstract.** We present three tools that share one codebase and one design philosophy: *every verdict must be decomposable into human-auditable evidence*.
 
-- **PhishGuard** addresses the NCSC Problem Book question *"How do we make phishing a thing of the past?"* It is a deterministic, rule-based email analyser with 32 checks. Its central component is a Unicode-aware *lookalike-domain engine*: visual-skeleton matching, bounded Levenshtein distance, and brand-in-subdomain and combosquat detection. Every finding is explained in plain English, so each analysis doubles as user training.
+- **PhishGuard** addresses the NCSC Problem Book question *"How do we make phishing a thing of the past?"* It is a deterministic, rule-based email analyser with 35 checks. On a temporal hold-out of real 2025 phishing, it reaches precision 0.83 at a 2.9% false-positive rate (ROC AUC 0.87). Its central component is a Unicode-aware *lookalike-domain engine*: visual-skeleton matching, bounded Levenshtein distance, and brand-in-subdomain and combosquat detection. Every finding is explained in plain English, so each analysis doubles as user training.
 - **TruthLens** addresses disinformation from two directions. Cryptographic *provenance* uses Ed25519-signed, C2PA-inspired manifests to establish **who** published a byte string and that it is unaltered. A *manipulation-technique detector*, grounded in inoculation theory, flags the rhetorical signatures of misinformation without pretending to adjudicate truth.
-- **DarkMesh** is a serverless, delay-tolerant messaging system for infrastructure collapse. Every message is an Ed25519-signed envelope. Messages spread by de-duplicated flooding when nodes are connected, and by pull-based anti-entropy (epidemic store-and-forward) when the network is partitioned. Direct messages are sealed with ephemeral X25519 + HKDF-SHA256 + ChaCha20-Poly1305. Offline great-circle navigation runs on shared map pins.
+- **DarkMesh** is a serverless, delay-tolerant messaging system for infrastructure collapse. Every message is an Ed25519-signed envelope. Messages spread by de-duplicated flooding when nodes are connected, and by pull-based anti-entropy (epidemic store-and-forward) when the network is partitioned. Direct messages are sealed with ephemeral X25519 + HKDF-SHA256 + ChaCha20-Poly1305. Offline great-circle navigation runs on shared map pins. A live-map dashboard animates the real protocol: partitions, a data mule, an SOS, rejected forgeries and relays that carry ciphertext they cannot open.
 
-Everything runs offline on commodity hardware. The only third-party dependency is [`cryptography`](https://cryptography.io). **47 automated tests pass.**
+Everything runs offline on commodity hardware. The only third-party dependency is [`cryptography`](https://cryptography.io). **64 automated tests pass.** PhishGuard is benchmarked on 5,452 real emails, with a temporal hold-out (§4.5).
+
+**How to read this project.** **PhishGuard** is our main competition entry. **DarkMesh** is the technical showpiece. **TruthLens** is the complementary innovation. All three can be demonstrated from one local dashboard (`spyhack web`, §2.1). [`DEMO.md`](DEMO.md) is a seven-minute, click-by-click demo script with a one-sentence pitch per tool.
 
 ---
 
@@ -57,15 +59,27 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate        macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
 
-spyhack phish samples/emails/*.eml                      # PhishGuard on 5 sample emails
+spyhack web                                             # the dashboard → http://127.0.0.1:8026
+spyhack phish samples/emails/*.eml                      # PhishGuard on 7 sample emails
 spyhack truth check samples/articles/viral_post.txt     # TruthLens credibility check
-spyhack mesh sim                                        # DarkMesh: Manchester blackout simulation
-spyhack web                                             # local web UI → http://127.0.0.1:8026
-pytest -q                                               # 47 passed
+spyhack mesh sim                                        # DarkMesh: Manchester blackout simulation (terminal)
+spyhack bench fetch && spyhack bench run                # PhishGuard benchmark on public corpora (~45 MB)
+pytest -q                                               # 64 passed
 ```
 
 `python -m spyhack …` works without installing. Requires Python ≥ 3.10. Developed and tested on Python 3.14.3 / Windows 11 (ARM64).
 
+### 2.1 The dashboard (`spyhack web`)
+
+A zero-dependency local web app (stdlib `http.server`, vanilla JS, no CDN, no map tiles) with one tab per tool. It produces every result by calling the same library code as the CLI.
+
+| Tab | What it shows |
+|---|---|
+| **PhishGuard** | A gallery of sample emails, or paste your own. The verdict comes with a 0–100 meter and a **score breakdown bar** whose segments are the findings that add up to it. The email is shown **as plain text** (its HTML is never rendered), with the triggering phrases highlighted and the sender circled. A table shows what each link displays vs where it really goes. Findings are grouped by family, followed by the **NCSC reporting workflow**: don't click → forward to `report@phishing.gov.uk` / text 7726 → delete → recovery steps if you already clicked. |
+| **TruthLens** | A **visual provenance chain**: a photographer's signed original ← a newsroom's signed, captioned edit. Six scenarios: genuine, picture altered, re-signed by an impersonator (same name, different fingerprint), claims rewritten, invented history, unsigned. Each step shows four checks, the fingerprints and the claims, plus a panel spelling out what a signature does and does not prove. Below that, a text checker highlights manipulation techniques with a one-line, plain-language explanation of each. |
+| **DarkMesh** | A **live map** of the Manchester blackout (§6.9) driven by the real `Node`/`Store`/crypto stack, with links computed from distance (500 m radio range). Step through eight scenes, or press *Play all*, and watch animated packets: floods inside groups, Mallory's forgeries rejected, the data mule bridging partitions, the SOS crossing the city, and an encrypted reply delivered. **Drag** anyone to move them, **send** posts, SOS or private messages from any node, and **inspect** any device to see what it holds. Relays show `🔒 cannot decrypt (InvalidTag)` plus the ciphertext; the recipient shows the plaintext. A message × device matrix tracks delivery. |
+
+Hardening: binds to 127.0.0.1. A strict CSP (`script-src 'self'`, no inline script) and all dynamic text inserted via `textContent`. State-changing requests need `Content-Type: application/json` and a localhost `Host` header, which defeats simple cross-site POSTs and DNS rebinding. Request bodies are capped at 2 MB, and sample files are served only from a fixed allow-list.
 ---
 
 ## 3. Shared foundations
@@ -96,7 +110,7 @@ The verdict is a two-threshold partition of $S$: PhishGuard uses $(\tau_1,\tau_2
   - two *highs* ⇒ "likely phishing";
   - at most three *low* signals (24 points) never raise an alert on their own, which limits alert fatigue from weak signals.
 
-**What it is not:** the weights are *not* fitted to data. A calibrated version would learn them by logistic regression on a labelled corpus. The functional form is already compatible with that (§10).
+**What it is not:** the weights are *not* fitted to data. A calibrated version would learn them by logistic regression on a labelled corpus. The functional form is already compatible with that (§10). The benchmark (§4.5) was used to decide *which* checks score and at what severity, not to fit continuous weights.
 
 ### 3.2 Lookalike-domain engine (`spyhack/common/domains.py`)
 
@@ -143,40 +157,42 @@ Secure email gateways remove the bulk of phishing. The residual risk sits with t
 ```mermaid
 flowchart LR
     A[raw RFC 5322 bytes] --> B[email.parser<br/>policy.default]
-    B --> C[Sender authenticity<br/>9 checks]
+    B --> C[Sender authenticity<br/>11 checks]
     B --> D[MIME walk:<br/>text/plain, text/html]
     D --> E[HTMLParser:<br/>anchors, forms,<br/>password inputs]
     E --> F[Link analysis<br/>10 checks]
     D --> F
     B --> G[Attachment analysis<br/>5 checks]
-    D --> H[Language analysis<br/>7 rules]
+    D --> H[Language analysis<br/>8 rules]
     D --> I[Brand context<br/>1 check]
     C & F & G & H & I --> J[Report: findings → score → verdict]
     J --> K[CLI text / JSON / Web UI<br/>+ exit code 0/1/2]
 ```
 
-### 4.3 Check catalogue (32 checks)
+### 4.3 Check catalogue (35 checks)
 
 | Family | Check id | Sev. | Signal | Rationale |
 |---|---|---|---|---|
 | **Sender** | `dmarc` | high | `dmarc=fail\|reject\|quarantine` in `Authentication-Results` | The From domain's owner did not authorise this sender (RFC 7489) |
 | | `spf` | med | `spf=fail\|softfail` | The delivering IP is not in the domain's SPF policy (RFC 7208) |
 | | `dkim` | med | `dkim=fail\|invalid` | Broken signature: altered or forged (RFC 6376) |
-| | `no-auth` | low | no authentication results at all | Origin unverifiable |
+| | `no-auth` | info | no authentication results at all | Origin unverifiable; shown, not scored (§4.5) |
 | | `sender-lookalike` | **crit** | From domain matches §3.2 | The attacker owns the lookalike, so SPF/DKIM/DMARC can all *pass* |
-| | `reply-to` | med | eTLD+1 of Reply-To ≠ eTLD+1 of From | Classic in BEC / invoice fraud |
-| | `return-path` | low | envelope sender ≠ From, and DMARC ≠ pass | Weak signal: also normal for ESPs |
+| | `reply-to` | med | eTLD+1 of Reply-To ≠ eTLD+1 of From, unless `List-Id`/`List-Post` is present | Classic in BEC / invoice fraud; mailing lists rewrite Reply-To legitimately (RFC 2369/2919) |
+| | `return-path` | info | envelope sender ≠ From, and DMARC ≠ pass | Normal for ESPs and lists: shown, not scored (§4.5) |
 | | `display-name-address` | high | display name embeds a *different* address | `"ceo@acme.co.uk" <x@gmail.com>` |
 | | `display-name-brand` | high | display name contains a brand, but the domain isn't the brand's | `"PayPal Service" <x@random.net>` |
+| | `display-name-recipient` | high | display name contains the *recipient's* domain (from `To`), but the sender is outside it | `"acme.co.uk Server Admin" <info@random.example>`: fake IT notices. Found from benchmark data (§4.5) |
+| | `recipient-in-subject` | med | the recipient's full address is pasted into the subject | Phishing-kit personalisation |
 | **Links** | `link-lookalike` | **crit** | link host matches §3.2 | |
 | | `link-mismatch` | high | the visible anchor text names a domain whose eTLD+1 ≠ the href's | The most teachable phishing tell ("hover first") |
 | | `ip-link` | high | host is an IPv4/IPv6 literal | Legitimate senders use names |
 | | `userinfo-link` | high | URL contains `user@host` | `https://www.microsoft.com@203.0.113.9/` goes to the IP |
 | | `script-link` | high | `javascript:` or `data:` href | Renders attacker content without a visible domain |
-| | `embedded-form` | high | `<form>` or `<input type=password>` in the body | Credential harvesting inside the email |
+| | `embedded-form` | high / low | `<input type=password>` (high) or any other `<form>` (low) in the body | Credential harvesting inside the email; plain forms appear in newsletters |
 | | `risky-tld` | med | TLD ∈ high-abuse set (`.top`, `.zip`, `.xyz`, …) | Cheap throwaway registrations |
 | | `punycode-link` | med | `xn--` label in host | Shows the decoded Unicode to the user |
-| | `http-login` | med | `http://` + login-like path | Credential pages are always TLS |
+| | `http-login` | low | `http://` + login-like path | Credential pages are always TLS |
 | | `shortener` | low | known URL shortener | Hides the destination |
 | **Attachments** | `risky-attachment` | **crit** | `.exe .js .vbs .hta .iso .img .lnk .one .html .svg …` | Code execution or HTML smuggling |
 | | `double-extension` | **crit** | `*.pdf.html`, `*.doc.exe`, … | Disguised type |
@@ -186,13 +202,14 @@ flowchart LR
 | **Language** | `lang-credentials` | high | verify/confirm … account/password/card | |
 | | `lang-payment` | high | gift cards, crypto, "new bank details" | Irreversible payment rails |
 | | `lang-urgency` | med | "within 24 hours", "final notice", … | Cialdini-style scarcity |
-| | `lang-threat` | med | suspended, locked, legal action, … | Fear appeal |
+| | `lang-threat` | med | "account will be suspended", "legal action", "unusual sign-in", … (account-loss phrases, not single words) | Fear appeal |
+| | `lang-account-lure` | med | "password expired", "mailbox full", "pending incoming messages", "keep the same password", … | The stock stories of mailbox-credential theft |
 | | `lang-money` | med | refund, prize, tax rebate, … | Reward appeal |
 | | `lang-secrecy` | med | "keep this confidential", "I'm in a meeting" | Isolates the victim from verification |
 | | `lang-generic` | low | "Dear customer" | Absent personalisation |
 | **Context** | `brand-context` | low | body names a brand that isn't the sender | Weak: retailers mention PayPal legitimately |
 
-Link checks are de-duplicated per host. Each language rule fires at most once, quoting its first match as evidence.
+Link checks are de-duplicated per host. Each language rule fires at most once, quoting its first match as evidence. Every match is also returned as a character span in `meta.spans`, so a UI can highlight it. Text inside HTML `<style>`/`<script>` is ignored.
 
 ### 4.4 Trust boundary: `Authentication-Results`
 
@@ -200,25 +217,76 @@ PhishGuard reads SPF, DKIM and DMARC outcomes from `Authentication-Results` head
 
 **Caveat:** these headers are only trustworthy when added by *your own* boundary MTA. An attacker can pre-insert forged ones lower down. A production deployment must filter on the receiving server's `authserv-id`. We deliberately rely on authentication results only as *supporting* evidence: the critical-severity detectors (lookalikes, attachments) are independent of them. Sample `05` shows why that matters: it passes SPF, DKIM and DMARC because the attacker owns `xn--micrsoft-qbh.com`, yet it scores 100.
 
-### 4.5 Results on the bundled samples
+### 4.5 Real-world benchmark (`spyhack bench`)
+
+Hand-written samples show *coverage*, not *effectiveness*, so we benchmarked on public, labelled corpora. Full report: [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
+
+**Data.**
+- **Phishing:** 1,302 unique emails from Jose Nazario's phishing corpus, 2023–2025 mailboxes ([monkey.org/~jose/phishing](https://monkey.org/~jose/phishing/), CC BY 4.0).
+- **Legitimate:** 4,150 unique emails from the SpamAssassin public corpus (easy_ham, easy_ham_2, hard_ham). Its owners ask that the messages are never sent into a live mail system; we only parse them.
+- Both are parsed in memory. Nothing is extracted to disk, and the data is downloaded on demand and git-ignored (`benchmarks/data/`).
+
+**Protocol.**
+- The development/test split was fixed **before** any tuning.
+- Rules were changed using only the 2023–2024 phishing and a hash-selected half of the legitimate mail.
+- The **test split** is every 2025 phishing email (481) plus the other half of the legitimate mail (2,122). That makes it a *temporal* hold-out: the attacks post-date the rules.
+- The first version (v1) is scored on the same split for comparison.
+
+**Results on the held-out test split:**
+
+| Version | Threshold | Precision | Recall | False-positive rate | F1 |
+|---|---|---|---|---|---|
+| v1 (first submission) | ≥ 25 | 0.255 | 0.470 | 0.311 | 0.331 |
+| v1 (first submission) | ≥ 60 | 0.573 | 0.156 | 0.026 | 0.245 |
+| **v2 (current)** | **≥ 25** | **0.826** | **0.601** | **0.029** | **0.696** |
+| **v2 (current)** | ≥ 60 | 0.936 | 0.243 | 0.004 | 0.386 |
+| v2, content-only (all auth-header checks removed) | ≥ 25 | 0.814 | 0.555 | 0.029 | 0.660 |
+
+ROC AUC (test): **0.866** for v2, 0.545 for v1 and 0.843 for v2 content-only.
+
+![ROC curve on the held-out test split](benchmarks/roc.svg)
+
+**What the benchmark taught us.** The per-check firing rates showed that v1 had **false-positive generators**:
+- `return-path` fired on 69% of legitimate mail;
+- `reply-to` fired on 19%, nearly all of it mailing lists;
+- one-word threat terms (*fine*, *court*) fired constantly.
+
+We fixed these (§4.3) and added three checks for the patterns behind most missed phishing:
+- fake "your own IT department" senders (`display-name-recipient`);
+- the victim's address pasted into the subject (`recipient-in-subject`);
+- mailbox-takeover stories (`lang-account-lure`).
+
+The test split was not inspected while doing this. On it, the false-positive rate at the *suspicious* threshold fell from 31% to 2.9% while recall rose from 0.47 to 0.60.
+
+**Threats to validity (stated, not hidden).**
+1. **Era mismatch.** The legitimate corpus is from 2002–03. The *content-only* configuration removes the header checks most exposed to this, and it loses only 0.02 AUC.
+2. **Single recipient.** The phishing corpus targets one mailbox, so its share of "your own IT desk" lures is above what a typical company inbox would see.
+3. **Recall is modest.** Two in five held-out phishing emails score below 25. Most are plausible notifications whose only tell is a link to an unrelated host, which no reputation-free rule engine can catch. That is why PhishGuard explains its reasoning and routes users to NCSC reporting instead of promising a verdict.
+4. **False-positive rate is the number that transfers to deployment.** Precision depends on the phishing base rate of the inbox.
+
+### 4.6 Results on the bundled samples
 
 | Sample | Attack class | Findings (crit/high/med/low) | Σw (uncapped) | Score | Verdict |
 |---|---|---|---|---|---|
-| `01_paypal_lookalike.eml` | homoglyph sender + brand-in-subdomain link, DMARC fail | 13 (2/3/6/2) | 349 | 100 | LIKELY PHISHING |
+| `01_paypal_lookalike.eml` | homoglyph sender + brand-in-subdomain link, DMARC fail | 12 (2/3/5/2) + 1 note | 331 | 100 | LIKELY PHISHING |
 | `02_hmrc_refund_attachment.eml` | combosquat sender, HTML smuggling `Refund_Form.pdf.html`, IP link | 8 (3/1/2/2) | 267 | 100 | LIKELY PHISHING |
-| `03_ceo_gift_cards.eml` | BEC: *no links, no attachments*, all auth **passes** | 5 (0/2/2/1) | 114 | 100 | LIKELY PHISHING |
-| `05_microsoft_idn.eml` | Cyrillic IDN homoglyph, embedded password form, all auth **passes** | 5 (2/1/2/0) | 191 | 100 | LIKELY PHISHING |
+| `03_ceo_gift_cards.eml` | BEC: *no links, no attachments*, all auth **passes** | 6 (0/3/2/1) | 149 | 100 | LIKELY PHISHING |
+| `05_microsoft_idn.eml` | Cyrillic IDN homoglyph, embedded password form, all auth **passes** | 6 (2/1/3/0) | 209 | 100 | LIKELY PHISHING |
+| `06_it_admin_password.eml` | "your own IT desk" lure, cloud-hosted login page | 3 (0/1/2/0) | 71 | 71 | LIKELY PHISHING |
 | `04_legit_gov_uk.eml` | genuine GOV.UK Notify message | 0 | 0 | **0** | LIKELY SAFE |
+| `07_legit_mailing_list.eml` | genuine mailing-list post (Reply-To rewritten by the list) | 1 note | 0 | **0** | LIKELY SAFE |
 
-> **Methodological note.** These five samples were written by us to exercise the detectors. They demonstrate *coverage*, not *generalisation*. A proper evaluation protocol is in §10.
+These samples were written by us to exercise the detectors. Use them for demos; quote §4.5 for effectiveness.
 
-### 4.6 Usage and integration
+### 4.7 Usage and integration
 
 ```bash
 spyhack phish mail.eml                 # coloured, explained report
 spyhack phish *.eml --json             # machine-readable, one object per file
 cat mail.eml | spyhack phish -         # stdin (e.g. from a mail-filter hook)
-spyhack web                            # paste "Show original" into a browser UI (bound to 127.0.0.1)
+spyhack web                            # dashboard: highlighted evidence, link table, NCSC workflow (§2.1)
+spyhack bench fetch                    # download the benchmark corpora (~45 MB, git-ignored)
+spyhack bench run                      # writes benchmarks/RESULTS.md, roc.svg, results.json
 ```
 
 The process exit code is `0` (< 25), `1` (suspicious) or `2` (likely phishing), so PhishGuard composes with mail-filter hooks, CI and SOAR tooling. Every suspicious verdict tells the user to forward the email to **report@phishing.gov.uk** (or to text 7726 for SMS scams), closing the loop with takedown.
@@ -230,7 +298,10 @@ JSON schema (abridged):
   "findings": [ { "check": "sender-lookalike", "severity": "critical", "title": "…",
                   "explanation": "…", "evidence": "service@paypa1.com" } ],
   "meta": { "from_address": "…", "authentication": {"spf":"softfail","dkim":"none","dmarc":"fail"},
-            "attachments": [], "links_found": 1, "pressure_tactics": 4 } }
+            "attachments": [], "links_found": 1, "pressure_tactics": 4,
+            "body": "…plain text…", "spans": [{"start": 41, "end": 54, "check": "lang-threat", "severity": "medium"}],
+            "links": [{"text": "https://www.paypal.com/myaccount", "href": "http://paypal.com.account-verify.top/…",
+                       "host": "paypal.com.account-verify.top"}] } }
 ```
 
 ---
@@ -293,7 +364,7 @@ The signature is checked *before* the hash. That way a forged or edited manifest
 | Trusted time | ✗ `signed_at` is self-asserted. An RFC 3161 timestamp authority would fix this. |
 | Revocation | ✗ There is no key-revocation list or expiry yet. |
 | Robustness to transcoding | ✗ The hash is byte-exact, so platform recompression yields `TAMPERED`. Robust alternatives are perceptual hashing, watermarking, or C2PA's re-signing on edit. |
-| Lineage verification | ◐ `parent` is recorded and signed, but chains are not yet walked. |
+| Lineage verification | ✓ `verify_chain` walks `parent` hashes from the newest file back to the original. The chain status is the worst step. A parent that is claimed but absent is `BROKEN`; a parent that is present but modified is `TAMPERED` (`spyhack truth chain`, tests `test_chain_*`). |
 | Key distribution | ◐ This is a social problem: readers must learn the right fingerprint out of band (website, printed QR, verified profile). |
 
 ### 5.2 Credibility checker (`spyhack/truthlens/credibility.py`)
@@ -331,8 +402,25 @@ spyhack truth sign photo.jpg --key newsdesk.key --publisher "Manchester News Des
        --claim ai_generated=no --claim captured=camera
 spyhack truth trust newsdesk.pub.json --store trust.json            # reader, once
 spyhack truth verify photo.jpg --store trust.json                   # exit 0 iff VERIFIED
+spyhack truth sign web.jpg --key desk.key --publisher "Desk" --parent <sha256 of photo.jpg>
+spyhack truth chain web.jpg photo.jpg --store trust.json            # walk the edit history
 spyhack truth check post.txt --url https://bbc-news.co/...          # credibility
 ```
+
+### 5.4 Visual demonstration
+
+The TruthLens dashboard tab (§2.1) makes the protocol visible to non-specialists. A generated photo of a flooded street is signed on capture by a (fictional) photographer, then cropped and captioned by a (fictional) newsroom. The edit's manifest links to the original by hash. The scenarios, all verified live by `verify_chain` with fresh keys:
+
+| Scenario | What the attacker did | Result | What the judge sees |
+|---|---|---|---|
+| Genuine | nothing | `VERIFIED` | two green cards, four ✓ each, "derived from" arrow |
+| Altered | added a shark to the published image | `TAMPERED` | signed hash vs actual hash, side by side |
+| Impersonator | re-signed the fake as "Manchester Evening Bulletin" with a new key | `UNTRUSTED` | same name; the key fingerprint in red next to the real one |
+| Claims rewritten | changed `location` in the signed manifest | `INVALID` | signature check ✗ |
+| Fake history | pointed `parent` at an original that does not exist | `BROKEN` | a "missing original" card |
+| Unsigned | stripped the manifest | `UNSIGNED` | "nobody vouches for this file" |
+
+A side panel separates **identity** (who signed; proved) from **claims** (what they assert; attributed, not proved). The text checker highlights each manipulation technique in place and explains it in one sentence.
 
 ---
 
@@ -555,6 +643,8 @@ Validation: Manchester → London computes to 255–265 km (`test_geo`).
 
 Total radio frames: 692. The simulation is deterministic apart from key material, and is asserted in `test_blackout_simulation`. It also prints offline directions: amir → SOS location is "4.1 km W (277°)".
 
+**Graphical version (`spyhack web` → DarkMesh, `spyhack/darkmesh/demo.py`).** The same story runs on a live map, driven by the unmodified `Node`, `Store` and crypto code over a `TracingNetwork`: an in-memory radio that records every delivered frame so the browser can animate it. Links are recomputed from geographic distance every tick (500 m range). The mule therefore genuinely *walks* into range, and dragging any node changes the topology. Packets are colour-coded: public, SOS, encrypted, forged. The device inspector shows each node's store, signature status, offline directions to pins, and for DMs either the plaintext (recipient) or the real `InvalidTag` failure plus ciphertext (everyone else). Free play lets you send posts, SOS and DMs from any node, or trigger Mallory's attack at any time. Asserted by `test_mesh_demo_full_scenario`, `test_mesh_links_follow_distance` and `test_mesh_free_play_dm`.
+
 ### 6.10 Running on real hardware
 
 ```bash
@@ -592,10 +682,15 @@ Two nodes on one host: `--home ./a --port 47501 --peer 127.0.0.1:47502` and `--h
 | R13 | Multi-hop delivery | Flooding | `test_multi_hop_flood_line_topology` (5-node line, 3 relays) |
 | R14 | Partition tolerance and key discovery across partitions | Anti-entropy | `test_store_and_forward_heals_partition`, `test_dm_across_partition_and_peer_discovery` |
 | R15 | Correct offline navigation | §6.7 | `test_geo` |
-| R16 | End-to-end scenario | All of §6 | `test_blackout_simulation` |
+| R16 | End-to-end scenario | All of §6 | `test_blackout_simulation`, `test_mesh_demo_full_scenario` |
+| R17 | Measured effectiveness on real email | §4.5 benchmark, temporal hold-out | `spyhack bench run`; metric code in `test_confusion_metrics`, `test_roc_auc_perfect_and_random`, `test_split_is_temporal_for_phishing` |
+| R18 | Legitimate list mail and own-domain impersonation handled | §4.3 | `test_mailing_list_reply_to_not_flagged`, `test_display_name_uses_recipient_domain` |
+| R19 | Edit history is verifiable | `verify_chain` | `test_chain_verified_then_parent_tampered`, `test_chain_missing_parent_is_broken`, `test_truth_demo_scenarios` |
+| R20 | Relays cannot read DMs they carry (shown to users) | §6.3 + inspector | `test_mesh_demo_full_scenario` |
+| R21 | Dashboard never renders email HTML; rejects cross-site / rebinding requests | §2.1 | `test_meta_has_spans_and_links_but_no_html`, `test_web_pages_and_csp`, `test_web_rejects_foreign_host_and_non_json` |
 
 ```bash
-pytest -q          # 47 passed (27 test functions, parameterised)
+pytest -q          # 64 passed
 ```
 
 ---
@@ -606,7 +701,8 @@ Measured single-threaded on a Qualcomm Snapdragon (ARMv8) laptop, Windows 11, Py
 
 | Operation | Throughput |
 |---|---|
-| PhishGuard full analysis (mean over the 5 sample emails) | ~**408 emails/s** |
+| PhishGuard full analysis (mean over the 5 original sample emails) | ~**408 emails/s** |
+| PhishGuard on the real benchmark corpus (5,452 emails, many large HTML messages) | ~**117 emails/s** |
 | DarkMesh envelope validation (canonicalise + SHA-256 + Ed25519 verify + schema) | ~**7,800 envelopes/s** |
 | DarkMesh DM open (X25519 + HKDF + ChaCha20-Poly1305) | ~**16,900 DMs/s** |
 
@@ -622,10 +718,12 @@ spyhack/
 │   ├── findings.py      Finding/Report model, additive scoring, terminal renderer
 │   └── domains.py       lookalike engine: IDNA decode, eTLD+1, skeletons, Levenshtein, 4 detectors
 ├── phishguard/
-│   └── analyzer.py      RFC 5322/MIME parsing, HTML link extraction, 32 checks
+│   ├── analyzer.py      RFC 5322/MIME parsing, HTML link extraction, 35 checks, highlight spans
+│   └── benchmark.py     corpus download, in-memory parsing, temporal split, ROC/PR metrics, reports
 ├── truthlens/
-│   ├── provenance.py    Ed25519 manifests, trust store, 5-state verifier
-│   └── credibility.py   11 manipulation-technique detectors + checklist
+│   ├── provenance.py    Ed25519 manifests, trust store, 5-state verifier, lineage chains
+│   ├── credibility.py   11 manipulation-technique detectors + checklist
+│   └── demo.py          provenance-chain scenarios for the dashboard
 ├── darkmesh/
 │   ├── crypto.py        identities, self-certifying IDs, sealed DMs
 │   ├── message.py       envelope construction and 8-stage validation
@@ -634,24 +732,25 @@ spyhack/
 │   ├── transport.py     UDP broadcast/unicast transport; in-memory radio simulator
 │   ├── geo.py           haversine, bearing, compass, walking time
 │   ├── chat.py          interactive terminal client
-│   └── sim.py           Manchester blackout scenario
-├── web.py               zero-dependency local web UI (127.0.0.1, CSP, 2 MB body cap)
-└── cli.py               `spyhack` command
-samples/                 emails/ (4 phishing + 1 legitimate), articles/ (1 viral + 1 sourced)
-tests/                   47 pytest cases
-```
-
-About 2,600 lines of Python, including tests.
+│   ├── sim.py           Manchester blackout scenario (terminal)
+│   └── demo.py          step-able, distance-based map scenario with frame tracing
+├── web/                 dashboard: stdlib HTTP server + static/ (HTML, CSS, vanilla JS; strict CSP)
+└── cli.py               `spyhack` command (phish, truth, mesh, bench, web)
+benchmarks/              RESULTS.md, roc.svg, results.json, baseline_v1.json (data/ is git-ignored)
+samples/                 emails/ (5 phishing + 2 legitimate), articles/ (1 viral + 1 sourced)
+tests/                   64 pytest cases
+DEMO.md                  seven-minute demo script and pitches
 
 ---
 
 ## 10. Limitations and future work
 
 **PhishGuard**
-- *Evaluation.* The sample set is small and self-authored. A proper evaluation would:
-  - benchmark on public corpora (for example the Nazario phishing corpus, and Enron or SpamAssassin ham);
-  - report precision, recall and ROC per check and overall;
-  - fit the weights $w$ by L2-regularised logistic regression. The additive form of §3.1 is exactly a linear log-odds model, so explanations are preserved.
+- *Evaluation.* §4.5 is a real benchmark, but its legitimate mail is from 2002–03. Next steps:
+  - add modern legitimate mail (for example consented personal inboxes, or the Enron corpus for business mail);
+  - report per-sender-type results;
+  - fit the weights $w$ by L2-regularised logistic regression on the development split. The additive form of §3.1 is exactly a linear log-odds model, so explanations are preserved.
+- *Recall.* About 40% of held-out phishing scores below 25. Most of it links to free hosting (`*.r2.dev`, `*.web.app`, IPFS gateways). A domain-age or reputation feed would help, but it breaks "offline-first", so it would be optional.
 - *Coverage.*
   - Replace the curated suffix list with the full Public Suffix List, including private suffixes like `github.io`.
   - Replace the ~30-entry confusables table with Unicode `confusables.txt`.
@@ -659,7 +758,7 @@ About 2,600 lines of Python, including tests.
 - *Deployment.* An Outlook or Thunderbird add-in; a milter for MTAs; trusting `Authentication-Results` only for the local `authserv-id`; automatic submission to the NCSC Suspicious Email Reporting Service.
 
 **TruthLens**
-- RFC 3161 trusted timestamps, key revocation and expiry, and walking the `parent` lineage chain.
+- RFC 3161 trusted timestamps, and key revocation and expiry.
 - Embed manifests in XMP metadata, and interoperate with C2PA.
 - A browser extension. Perceptual hashing for robustness to benign transcoding.
 

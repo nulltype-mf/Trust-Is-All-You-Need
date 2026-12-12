@@ -11,3 +11,5 @@ trust.json
 demo/
 .darkmesh/
 *.db
+# benchmark corpora (downloaded on demand, third-party licences)
+benchmarks/data/

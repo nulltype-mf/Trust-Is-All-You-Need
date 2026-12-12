@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spyhack 2026: PhishGuard · TruthLens · DarkMesh</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Spyhack 2026</div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="phish" class="on">PhishGuard<small>Is this email phishing?</small></button>
+    <button role="tab" data-tab="truth">TruthLens<small>Can I trust this?</small></button>
+    <button role="tab" data-tab="mesh">DarkMesh<small>Messaging with no network</small></button>
+  </nav>
+  <div class="offline">Runs offline · nothing leaves this computer</div>
+</header>
+
+<!-- ============================== PhishGuard ============================== -->
+<main id="phish" class="tab on">
+  <section class="intro">
+    <h1>Check a suspicious email</h1>
+    <p>Pick an example or paste the <b>raw source</b> of an email (Outlook: File → Properties → Internet headers
+      plus the message; Gmail: ⋮ → Show original). PhishGuard shows <i>why</i> it is suspicious, in plain English.</p>
+    <div class="gallery" id="ph-gallery"></div>
+    <details id="ph-paste-box"><summary>Paste your own email</summary>
+      <textarea id="ph-raw" spellcheck="false" placeholder="Return-Path: …&#10;From: …&#10;Subject: …"></textarea>
+      <button class="go" id="ph-go">Analyse email</button>
+    </details>
+  </section>
+  <div id="ph-out"></div>
+</main>
+
+<!-- ============================== TruthLens =============================== -->
+<main id="truth" class="tab">
+  <section class="intro">
+    <h1>Where did this picture come from?</h1>
+    <p>Publishers sign what they publish. Each edit is signed again and points back to its source, so you can follow
+      a picture back to the camera. Choose what happens to the photo:</p>
+    <div class="chips" id="tl-scenarios"></div>
+  </section>
+  <div id="tl-chain"></div>
+
+  <section class="intro sep">
+    <h1>Is this post trying to manipulate me?</h1>
+    <p>TruthLens cannot tell you whether a claim is true, and neither can any tool. It <b>can</b> point out the
+      persuasion tricks that disinformation relies on, so you know when to slow down and check.</p>
+    <div class="gallery" id="tl-gallery"></div>
+    <textarea id="tl-text" placeholder="Paste a post, article or forwarded message…"></textarea>
+    <div class="row"><input id="tl-url" placeholder="Where did you see it? (optional link)"><button class="go" id="tl-go">Check text</button></div>
+  </section>
+  <div id="tl-out"></div>
+</main>
+
+<!-- =============================== DarkMesh =============================== -->
+<main id="mesh" class="tab wide">
+  <div class="mesh-grid">
+    <section class="map-card">
+      <div class="scene">
+        <div><span class="scene-no" id="mx-no">0/8</span> <b id="mx-title">Ready</b></div>
+        <p id="mx-caption">Press <b>Next step</b> to start.</p>
+      </div>
+      <div class="controls">
+        <button class="go" id="mx-next">Next step ▶</button>
+        <button id="mx-play">Play all</button>
+        <button id="mx-attack" title="Mallory injects a forged and an altered message">Mallory attacks</button>
+        <button id="mx-reset">Reset</button>
+        <span class="clock" id="mx-clock"></span>
+      </div>
+      <svg id="mx-map" viewBox="0 0 1000 620" role="img" aria-label="Map of Manchester showing mesh devices and radio links"></svg>
+      <div class="legend" id="mx-legend"></div>
+      <p class="hint">Drag any person to move them: devices only talk within 500 m. Click a person to see what their
+        device holds.</p>
+    </section>
+    <aside class="side">
+      <section class="card" id="mx-inspect"><h3>Inspect a device</h3><p class="mute">Click a person on the map.</p></section>
+      <section class="card">
+        <h3>Send a message</h3>
+        <div class="row"><select id="mx-from"></select><select id="mx-kind">
+          <option value="post">public post</option><option value="sos">SOS</option><option value="dm">private message to…</option>
+        </select><select id="mx-to" class="hidden"></select></div>
+        <div class="row"><input id="mx-text" maxlength="280" placeholder="Message"><button id="mx-send">Send</button></div>
+      </section>
+      <section class="card"><h3>Who has which message</h3><div id="mx-matrix" class="matrix"></div></section>
+      <section class="card"><h3>Event log</h3><ol id="mx-log" class="log"></ol></section>
+    </aside>
+  </div>
+</main>
+
+<footer>Spyhack 2026 · open source · every result on this page is produced by the same code as the command-line tools</footer>
+<script src="/static/app.js"></script>
+<script src="/static/phish.js"></script>
+<script src="/static/truth.js"></script>
+<script src="/static/mesh.js"></script>
+</body>
+</html>
