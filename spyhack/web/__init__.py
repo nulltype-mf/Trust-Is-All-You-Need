@@ -213,6 +213,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json(live().add_peer(str(body.get("ip", ""))))
         elif path == "/api/live/forge":
             self._json(live().forge())
+        elif path == "/api/live/leave":
+            live().stop()
+            self._json(live().state())
         elif path == "/api/live/reset":
             self._json(live().reset())
         else:

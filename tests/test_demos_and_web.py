@@ -186,6 +186,7 @@ def test_web_apis(server):
     live = json.loads(_req(server, "GET", "/api/live/state")[2])
     assert live["running"] is False and "New-NetFirewallRule" in live["firewall"]
     assert _req(server, "POST", "/api/live/send", {"text": "hi"})[0] == 400  # must join first
+    assert json.loads(_req(server, "POST", "/api/live/leave", {})[2])["running"] is False
 
 
 def test_web_rejects_foreign_host_and_non_json(server):

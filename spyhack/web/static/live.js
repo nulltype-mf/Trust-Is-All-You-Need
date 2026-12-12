@@ -121,5 +121,8 @@
   $("#lv-reset").addEventListener("click", () => {
     if (confirm("Delete the message history on this device? (Do it on both laptops before presenting.)")) call("/api/live/reset", {});
   });
+  $("#lv-leave").addEventListener("click", () => {
+    call("/api/live/leave", {}).then(ok => { if (ok) { $("#lv-name").value = ""; $("#lv-name").focus(); } });
+  });
   window.addEventListener("tab", e => { if (e.detail === "live") poll(); });
 })();
