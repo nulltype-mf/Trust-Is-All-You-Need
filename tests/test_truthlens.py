@@ -74,6 +74,17 @@ def test_impostor_key_not_trusted(tmp_path):
     assert verify_file(fake, trust).status == "UNTRUSTED"
 
 
+def test_fingerprint_collision_not_trusted(tmp_path):
+    """Trust must bind to the full public key, not just the 80-bit display fingerprint."""
+    f, _, pub = _setup(tmp_path)
+    trust = TrustStore(tmp_path / "trust.json")
+    rec = trust.add(pub)
+    _, other_pub = generate_keys(tmp_path / "other", "Other")
+    # simulate an attacker key whose fingerprint collides with the trusted one
+    trust.entries[rec["fingerprint"]]["public_key"] = json.loads(other_pub.read_text())["public_key"]
+    assert verify_file(f, trust).status == "UNTRUSTED"
+
+
 def test_unsigned(tmp_path):
     f = tmp_path / "x.txt"
     f.write_text("hi")

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import time
 from dataclasses import dataclass
@@ -161,7 +162,8 @@ def verify_file(path: str | Path, trust: TrustStore | None = None, manifest_path
                             f"(expected sha256 {body['sha256'][:16]}..., got {actual[:16]}...).", body, fp)
     when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(body["signed_at"]))
     trusted = trust.lookup(fp) if trust else None
-    if trusted:
+    # The fingerprint is only an 80-bit index for humans; trust requires the full 256-bit key to match.
+    if trusted and hmac.compare_digest(trusted["public_key"], body["public_key"]):
         return Verification("VERIFIED", f"Signed by '{trusted['name']}' (trusted, {fp}) on {when}. "
                             "Content unchanged.", body, fp)
     return Verification("UNTRUSTED", f"Intact and validly signed, but key {fp} (claims to be "
