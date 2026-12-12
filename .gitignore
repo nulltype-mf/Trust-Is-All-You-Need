@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+# keys and local state created by the demos
+*.key
+trust.json
+demo/
+.darkmesh/
+*.db

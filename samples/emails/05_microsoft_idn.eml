@@ -1,0 +1,14 @@
+Return-Path: <alerts@xn--micrsoft-qbh.com>
+Authentication-Results: mx.example.com; spf=pass smtp.mailfrom=xn--micrsoft-qbh.com; dkim=pass header.d=xn--micrsoft-qbh.com; dmarc=pass header.from=xn--micrsoft-qbh.com
+From: "Microsoft 365" <alerts@xn--micrsoft-qbh.com>
+To: <user@example.com>
+Subject: Password expires today
+Date: Mon, 07 Dec 2026 07:45:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<p>Your Microsoft 365 password expires today. Keep your current password:</p>
+<form action="https://login.xn--micrsoft-qbh.com/keep"><input type="password" name="p"><button>Keep password</button></form>
+<p><a href="https://login.xn--micrsoft-qbh.com/keep">Keep my password</a></p>
+</body></html>

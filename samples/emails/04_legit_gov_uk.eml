@@ -1,0 +1,16 @@
+Return-Path: <bounces@notifications.service.gov.uk>
+Authentication-Results: mx.example.co.uk; spf=pass smtp.mailfrom=notifications.service.gov.uk; dkim=pass header.d=notifications.service.gov.uk; dmarc=pass header.from=notifications.service.gov.uk
+From: "GOV.UK Notify" <noreply@notifications.service.gov.uk>
+To: <citizen@example.co.uk>
+Subject: Your passport application has been received
+Date: Tue, 08 Dec 2026 12:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<p>Hello Alex Morgan,</p>
+<p>We have received your passport application (reference 4821-XQ).</p>
+<p>You can track its progress at <a href="https://www.gov.uk/track-passport-application">www.gov.uk/track-passport-application</a>.</p>
+<p>You do not need to do anything else right now.</p>
+<p>HM Passport Office</p>
+</body></html>
