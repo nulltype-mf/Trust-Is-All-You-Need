@@ -11,6 +11,9 @@ Tabs:
 * **DarkMesh**: a live map of the Manchester blackout scenario driven by the real
   protocol stack. Step through it, drag nodes, send messages, inspect what each
   device can and cannot read.
+* **DarkMesh Live**: a *real* node on this device (UDP on the local link). Run
+  the dashboard on two laptops joined only by a phone hotspot with data off, or
+  by one Ethernet cable, and they message each other with no internet.
 
 Security: the email's HTML is never rendered (only extracted text); all
 dynamic text is inserted with ``textContent``; a strict Content-Security-Policy
@@ -29,6 +32,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from ..darkmesh.demo import MeshDemo
+from ..darkmesh.live import LiveMesh
 from ..phishguard import analyze_email
 from ..truthlens.credibility import VERDICT_KW, analyze_text
 from ..truthlens.demo import TruthDemo
@@ -36,7 +40,7 @@ from ..truthlens.media import analyze_upload
 
 MAX_BODY = 40 * 1024 * 1024  # base64 of a ~30 MB file: images and short clips from judges
 STATIC = {"app.css": "text/css", "app.js": "text/javascript", "phish.js": "text/javascript",
-          "truth.js": "text/javascript", "mesh.js": "text/javascript", "logo.svg": "image/svg+xml"}
+          "truth.js": "text/javascript", "mesh.js": "text/javascript", "live.js": "text/javascript", "logo.svg": "image/svg+xml"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 SAMPLES = Path(__file__).resolve().parents[2] / "samples"  # present in a source checkout
@@ -44,6 +48,14 @@ SAMPLE_KINDS = {"emails": ".eml", "articles": ".txt", "media": ""}
 
 _mesh: MeshDemo | None = None
 _truth: TruthDemo | None = None
+_live: LiveMesh | None = None
+
+
+def live() -> LiveMesh:
+    global _live
+    if _live is None:
+        _live = LiveMesh()
+    return _live
 
 
 def mesh() -> MeshDemo:
@@ -124,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(truth_demo().scenario(q.get("s", "genuine")))
         elif path == "/api/mesh/state":
             self._json(mesh().state())
+        elif path == "/api/live/state":
+            self._json(live().state())
         elif path == "/api/mesh/inspect":
             try:
                 self._json(mesh().inspect(q.get("name", "")))
@@ -191,6 +205,16 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/mesh/send":
             self._json(mesh().send(str(body["from"]), str(body.get("kind", "post")), str(body.get("text", "")),
                                    body.get("to")))
+        elif path == "/api/live/start":
+            self._json(live().start(str(body.get("name", ""))[:40], [str(body["peer"])] if body.get("peer") else []))
+        elif path == "/api/live/send":
+            self._json(live().send(str(body.get("kind", "post")), str(body.get("text", "")), body.get("to")))
+        elif path == "/api/live/peer":
+            self._json(live().add_peer(str(body.get("ip", ""))))
+        elif path == "/api/live/forge":
+            self._json(live().forge())
+        elif path == "/api/live/reset":
+            self._json(live().reset())
         else:
             self._json({"error": "not found"}, 404)
 

@@ -15,6 +15,7 @@
     <button role="tab" data-tab="phish">PhishGuard<small>Is this email phishing?</small></button>
     <button role="tab" data-tab="truth">TruthLens<small>Can I trust this?</small></button>
     <button role="tab" data-tab="mesh">DarkMesh<small>Messaging with no network</small></button>
+    <button role="tab" data-tab="live">DarkMesh Live<small>Two real devices, no Wi-Fi</small></button>
   </nav>
   <div class="offline">Runs offline · nothing leaves this computer</div>
 </header>
@@ -180,10 +181,63 @@
   </div>
 </main>
 
+<!-- ============================ DarkMesh Live ============================= -->
+<main id="live" class="tab wide">
+  <p class="oneliner"><b>Not a simulation.</b> This page runs a real DarkMesh node on <i>this</i> device. Open it on a
+    second laptop: the two find each other over a bare local link (a phone hotspot with mobile data off, or one
+    Ethernet cable) with no router, no server and no internet. Every message is signed; private messages are
+    end-to-end encrypted.</p>
+
+  <section class="card lv-join" id="lv-join">
+    <h3>Join the mesh from this device</h3>
+    <div class="row"><input id="lv-name" maxlength="40" placeholder="Device name, e.g. Radin"><button class="go" id="lv-start">Join the mesh</button></div>
+    <p class="mute" id="lv-joinmsg">Your device gets an Ed25519 identity (saved in ~/.darkmesh). Its ID is the hash of its public key, so nobody can impersonate it.</p>
+  </section>
+
+  <div class="mesh-grid hidden" id="lv-main">
+    <section>
+      <div class="lv-status" id="lv-status"></div>
+      <section class="card">
+        <h3>Messages</h3>
+        <ol class="lv-chat" id="lv-chat"></ol>
+        <div class="row">
+          <select id="lv-kind"><option value="post">to everyone</option><option value="dm">private (encrypted) to…</option><option value="sos">SOS</option></select>
+          <select id="lv-to" class="hidden"></select>
+          <input id="lv-text" maxlength="280" placeholder="Type a message and press Enter"><button class="go" id="lv-send">Send</button>
+        </div>
+      </section>
+      <section class="card"><h3>What this device saw</h3><ol id="lv-log" class="log"></ol></section>
+    </section>
+    <aside class="side">
+      <section class="card"><h3>Devices in the mesh</h3><div id="lv-peers"></div></section>
+      <section class="card">
+        <h3>How this device is connected</h3>
+        <div id="lv-net"></div>
+        <div class="row"><input id="lv-peerip" placeholder="Other laptop's IP (only if it isn't found)"><button id="lv-addpeer">Add</button></div>
+      </section>
+      <section class="card"><h3>Counters</h3><div id="lv-stats" class="lv-stats"></div></section>
+      <section class="card">
+        <h3>Show the security</h3>
+        <p class="mute">Send a message that claims to come from the other device. The other laptop checks the signature and rejects it on screen.</p>
+        <div class="row"><button id="lv-forge">Send a forged message</button><button id="lv-reset" title="Delete the message history on this device">Clear history</button></div>
+      </section>
+      <section class="card hidden" id="lv-help">
+        <h3>Not finding the other device?</h3>
+        <ol class="lv-help">
+          <li>Both laptops are on the <b>same</b> hotspot, or joined by the cable (wait about 30 s for 169.254.x.x addresses).</li>
+          <li>Windows Firewall: run this once on <b>each</b> laptop in an <b>administrator</b> PowerShell:<code id="lv-fw"></code></li>
+          <li>Still nothing? Type the other laptop's IP (shown on its screen under “How this device is connected”) in the box above.</li>
+        </ol>
+      </section>
+    </aside>
+  </div>
+</main>
+
 <footer>Trust Is All You Need · built at Spyhack 2026 · open source · every result on this page is produced by the same code as the command-line tools</footer>
 <script src="/static/app.js"></script>
 <script src="/static/phish.js"></script>
 <script src="/static/truth.js"></script>
 <script src="/static/mesh.js"></script>
+<script src="/static/live.js"></script>
 </body>
 </html>

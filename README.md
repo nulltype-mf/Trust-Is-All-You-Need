@@ -20,8 +20,9 @@
   - Shared map pins and meeting points come with offline distance, bearing and walking time.
   - A live map animates the real protocol: partitions, a data mule, an SOS, rejected forgeries, relays that carry ciphertext they cannot open, and a route to a meeting point.
   - `spyhack mesh drill` proves the real network stack works **with Wi-Fi off**, including a device that dies and rejoins.
+  - **DarkMesh Live** (a dashboard tab) runs a real node on each of **two laptops** joined only by a phone hotspot with mobile data off, or one Ethernet cable: no router, no internet, no server. Posts, end-to-end encrypted DMs and a forgery that the other laptop rejects, live on stage.
 
-Everything runs offline on commodity hardware. The only third-party dependency is [`cryptography`](https://cryptography.io). **80 automated tests pass.** Both detectors are measured on public labelled data with held-out splits (§4.5, §5.6). All demo data is synthetic, fictional or public (§12).
+Everything runs offline on commodity hardware. The only third-party dependency is [`cryptography`](https://cryptography.io). **83 automated tests pass.** Both detectors are measured on public labelled data with held-out splits (§4.5, §5.6). All demo data is synthetic, fictional or public (§12).
 
 **How to read this project.** **PhishGuard** is our main competition entry. **DarkMesh** is the technical showpiece. **TruthLens** is the complementary entry. All three can be demonstrated from one local dashboard (`spyhack web`, §2.1). [`DEMO.md`](DEMO.md) holds three separate 3-minute pitches, one per challenge, and [`QA.md`](QA.md) holds our answers to the questions we expect from judges.
 
@@ -63,12 +64,12 @@ Each challenge is judged on its own criteria, in priority order. This table poin
 
 | Criterion | What we show | Where |
 |---|---|---|
-| 1. Works when systems fail | `spyhack mesh drill`: real UDP and SQLite on loopback, so it runs with Wi-Fi off. A node dies, misses messages, reloads from disk and catches up (8/8 checks, about 0.6 s). The live map shows partitions healed by a walking data mule, and you can drag anyone in or out of range. | §6.11, §6.9 |
+| 1. Works when systems fail | **Live on stage:** two laptops with no router and no internet (phone hotspot with data off, or one cable) message each other on the DarkMesh Live tab. `spyhack mesh drill`: real UDP and SQLite on loopback, so it runs with Wi-Fi off. A node dies, misses messages, reloads from disk and catches up (8/8 checks, about 0.6 s). The live map shows partitions healed by a walking data mule, and you can drag anyone in or out of range. | §6.11, §6.9 |
 | 2. Decentralisation | No server, no PKI, no coordinator. Identities are self-certifying (ID = hash of the public key). Every node is equal and every node relays. | §6.2, §6.4 |
 | 3. Navigation and communication together | Pins and meeting points travel in the same signed messages as chat. Each device computes distance, compass bearing and walking time offline. The map draws the route to the meeting point. | §6.7, §6.9 |
 | 4. Security | Signed (forgeries rejected live in the demo), end-to-end encrypted DMs, ciphertext bound to sender and recipient, padded lengths, and a metadata table showing what a relay still learns | §6.3, §6.6 |
-| 5. Practicality | Runs on any laptop or phone with Python and Wi-Fi. A phone hotspot with no SIM is the network. Battery, range and use-under-stress figures are given. | §6.12 |
-| 6. Presentation | 3-minute pitch, delivered with Wi-Fi and mobile data turned off | [`DEMO.md`](DEMO.md) |
+| 5. Practicality | Runs on any laptop with Python and a Wi-Fi or Ethernet port. A phone hotspot with no SIM or data, or one cable, is the network. `spyhack mesh doctor` checks a device in seconds. Battery, range and use-under-stress figures are given. | §6.12 |
+| 6. Presentation | 3-minute pitch, with a live two-laptop demo and no venue Wi-Fi or internet | [`DEMO.md`](DEMO.md) |
 
 **Theme ("Blast from the Past" / spy).** DarkMesh is a digital version of the oldest spy tradecraft: the **courier** and the **dead drop**. A data mule carries sealed messages it cannot read between cells that never meet. Each identity is a key rather than a name, like a codename. PhishGuard's lookalike engine catches the modern form of the forged letterhead. TruthLens is a wax seal for the internet: it proves who sealed something, not whether the letter tells the truth.
 
@@ -126,8 +127,9 @@ spyhack phish samples/emails/*.eml                      # PhishGuard on 7 sample
 spyhack truth check samples/articles/viral_post.txt     # TruthLens credibility check
 spyhack mesh sim                                        # DarkMesh: Manchester blackout simulation (terminal)
 spyhack mesh drill                                      # DarkMesh on real sockets, Wi-Fi off: a node dies and rejoins
+spyhack mesh doctor                                     # two-laptop pre-flight: adapters, firewall, who answers
 spyhack bench fetch && spyhack bench run                # both benchmarks on public corpora (~60 MB, git-ignored)
-pytest -q                                               # 80 passed
+pytest -q                                               # 83 passed
 ```
 
 `python -m spyhack …` works without installing. Requires Python ≥ 3.10. Developed and tested on Python 3.14.3 / Windows 11 (ARM64).
@@ -142,6 +144,7 @@ A zero-dependency local web app (stdlib `http.server`, vanilla JS, no CDN, no ma
 | **PhishGuard** | A gallery of sample emails, or paste your own. The verdict comes with a 0–100 meter and a **score breakdown bar** whose segments are the findings that add up to it. The email is shown **as plain text** (its HTML is never rendered), with the triggering phrases highlighted and the sender circled. A table shows what each link displays vs where it really goes. Findings are grouped by family, followed by the **NCSC reporting workflow**: don't click → forward to `report@phishing.gov.uk` / text 7726 → delete → recovery steps if you already clicked. |
 | **TruthLens** | **Drop any file** (image, clip, web page, text) or paste text: images and clips get a media evidence report (preview, metadata table, findings, next steps, confidence note); text gets the manipulation check. Below that, a **visual provenance chain**: a photographer's signed original ← a newsroom's signed, captioned edit. Six scenarios: genuine, picture altered, re-signed by an impersonator (same name, different fingerprint), claims rewritten, invented history, unsigned. Each step shows four checks, the fingerprints and the claims, plus a panel spelling out what a signature does and does not prove. Text results highlight each manipulation technique in place, with a one-line, plain-language explanation. |
 | **DarkMesh** | A **live map** of the Manchester blackout (§6.9) driven by the real `Node`/`Store`/crypto stack, with links computed from distance (500 m radio range). Step through eight scenes, or press *Play all*, and watch animated packets: floods inside groups, Mallory's forgeries rejected, the data mule bridging partitions, the SOS crossing the city, an encrypted reply delivered, and a route drawn to the meeting point Alice pinned. **Drag** anyone to move them, **send** posts, SOS or private messages from any node, and **inspect** any device to see what it holds. Relays show `🔒 cannot decrypt (InvalidTag)` plus the ciphertext; the recipient shows the plaintext. A "What any relay learns" line lists the metadata left visible. A message × device matrix tracks delivery. |
+| **DarkMesh Live** | A **real node on this device**, not a simulation. Open the tab on two laptops that share only a local link (a phone hotspot with mobile data off, or one Ethernet cable) and press *Join the mesh* on each. A banner shows "Linked directly to … (IP)". Chat bubbles show public posts, 🔒 end-to-end encrypted DMs and SOS. *Send a forged message* makes the other laptop reject a message that impersonates it, on screen. Side panels list each adapter and the broadcast addresses used, frame and rejection counters, a manual "other laptop's IP" fallback, and, after 15 s without a peer, the exact firewall fix (§6.10). |
 
 Hardening: binds to 127.0.0.1. A strict CSP (`script-src 'self'`, no inline script) and all dynamic text inserted via `textContent`. State-changing requests need `Content-Type: application/json` and a localhost `Host` header, which defeats simple cross-site POSTs and DNS rebinding. Request bodies are capped at 40 MB (enough for a ~30 MB image or short clip as base64), and sample files are served only from a fixed allow-list.
 ---
@@ -794,8 +797,10 @@ Validation: Manchester → London computes to 255–265 km (`test_geo`).
 
 ### 6.8 Transport engineering (`transport.py`)
 
-- **Socket setup:** UDP on port 47474 to the limited broadcast address `255.255.255.255`, with `SO_BROADCAST` and `SO_REUSEADDR`. Limited broadcast is never forwarded by routers, which keeps the domain local by design.
-- **Unicast peers:** `--peer host:port` adds unicast for APs with *client isolation*, which silently blocks client-to-client broadcast. This is common on public and consumer hotspots.
+- **Socket setup:** UDP on port 47474, with `SO_BROADCAST` and `SO_REUSEADDR`. Each frame goes to the limited broadcast address `255.255.255.255` **and** to the directed broadcast of every local adapter (e.g. `169.254.255.255` on a cable, `192.168.43.255` on an Android hotspot). Windows sends the limited broadcast out of only one adapter, so without the directed broadcasts a second adapter (the cable, or a hotspot next to a VPN or virtual adapter) would hear nothing. On Windows, the adapter list and real prefix lengths come from `Get-NetIPAddress` (which also reports link-local addresses that `getaddrinfo` omits), refreshed every 10 s so a cable plugged in mid-demo is picked up. Broadcasts are never forwarded by routers, which keeps the domain local by design.
+- **Learned peers:** the source address of every frame received from another node becomes a unicast target for 120 s. If broadcast works in only one direction, unicast replies close the loop.
+- **Unicast peers:** `--peer host:port` (terminal) or "Other laptop's IP" (dashboard) adds unicast for APs with *client isolation*, which silently blocks client-to-client broadcast. This is common on public and consumer hotspots.
+- **Duplicate suppression of rejected frames:** a frame now often arrives by several routes, so IDs of rejected messages are remembered (last 512) and a forgery is reported once, not once per route.
 - **802.11 broadcast is unacknowledged** and is sent at a basic rate with no MAC-layer retransmission, so loss rates are materially higher than for unicast. DarkMesh does not depend on any single frame arriving: anti-entropy re-advertises every tick.
 - **Frame sizes (measured):**
 
@@ -815,7 +820,8 @@ Validation: Manchester → London computes to 255–265 km (`test_geo`).
   | Failure | Effect | Handling |
   |---|---|---|
   | Node crash or power loss | Temporary loss of a relay | Store persists; resync via `inv` on restart |
-  | AP client isolation | No broadcast reach | `--peer` unicast |
+  | AP client isolation | No broadcast reach | `--peer` / dashboard unicast; learned peers |
+| Windows Firewall on a "Public" network | Inbound frames silently dropped | One-time rule (§6.10); `spyhack mesh doctor` detects it; the dashboard shows the command |
   | Burst loss / fragments dropped | Missed `inv` or `msg` | Retried next tick (idempotent) |
   | Clock skew > 24 h | Messages rejected as implausible | Operator corrects the clock. The bound is a deliberate trade-off against replay windows. |
   | Store growth | Disk use | Bounded by TTL (≤ 30 d) and the rate limit. There is no hard quota yet. |
@@ -856,6 +862,17 @@ spyhack mesh chat                       # join the segment on UDP 47474
 
 Two nodes on one host: `--home ./a --port 47501 --peer 127.0.0.1:47502` and `--home ./b --port 47502 --peer 127.0.0.1:47501`. We verified discovery, posts, pins and E2E DMs between two separate OS processes over real UDP sockets.
 
+**Two laptops, no router, no internet (the stage demo, `spyhack/darkmesh/live.py`).**
+
+| Step | What to do |
+|---|---|
+| Link | Phone hotspot with **mobile data off** (Android allows this; iPhones need data on to offer a hotspot), *or* one Ethernet cable with Wi-Fi off (both laptops self-assign 169.254.x.x within about 30 s). Windows' own "Mobile hotspot" needs an internet connection to share, so it can't be used. |
+| Firewall, once per laptop | A hotspot or cable is a "Public" network to Windows, and inbound UDP is dropped. In an administrator PowerShell: `New-NetFirewallRule -DisplayName "DarkMesh UDP 47474" -Direction Inbound -Protocol UDP -LocalPort 47474 -Action Allow -Profile Any` |
+| Check | `spyhack mesh doctor` on both: lists adapters, checks the firewall rule, then listens for 12 s and prints `FOUND <name> at <ip>`. |
+| Run | `spyhack web` on both → **DarkMesh Live** → name → *Join the mesh*. The identity is kept in `~/.darkmesh/identity.json`; messages in `~/.darkmesh/live.db`. *Clear history* wipes messages but keeps the identity. |
+
+`test_two_devices_talk` runs this exact path (two `LiveMesh` instances, real UDP, SQLite on disk): discovery, a post, an encrypted DM, a forgery rejected exactly once, history surviving a restart, and reset. Between two processes on one Windows laptop sharing port 47474, discovery by broadcast alone took about 1 s.
+
 ### 6.11 Works when systems fail
 
 The criterion is "Wi-Fi off; devices joining and leaving", so we test exactly that, on the real stack rather than a simulation:
@@ -880,7 +897,8 @@ spyhack mesh drill      # 8/8 checks in ~0.6 s; also run by pytest (test_offline
 | Devices leave mid-conversation | Nothing is lost. Messages are stored (SQLite) by every node that has them, and re-offered every tick. |
 | Devices join late | A new or returning device receives the backlog through anti-entropy (it asks for what it is missing). |
 | Network splits into islands | Each island keeps working. Any person who walks between islands merges them (data mule, §6.9). |
-| Broadcast blocked (client isolation) | `--peer host:port` falls back to unicast |
+| Broadcast blocked (client isolation) | `--peer host:port`, or "Other laptop's IP" in the dashboard, falls back to unicast. Once either side hears the other, learned-peer unicast takes over automatically. |
+| Several adapters (VPN, virtual switches, cable + Wi-Fi) | A directed broadcast goes out on every adapter, not only the default one |
 | Send fails on a dead interface | The error is swallowed per target. The node keeps running, and the next tick retries. |
 
 ### 6.12 Practicality
@@ -927,9 +945,10 @@ spyhack mesh drill      # 8/8 checks in ~0.6 s; also run by pytest (test_offline
 | R25 | TruthLens accuracy is measured on public labelled data | §5.6 | `spyhack bench run --tool truth`; `test_clickbait_cues_only_on_headline`, `test_provenance_experiment_small` |
 | R26 | DarkMesh works with no Wi-Fi, and with devices leaving and rejoining | §6.11 | `test_offline_drill_real_udp_rejoin` (real UDP + SQLite) |
 | R27 | DM ciphertext hides message length | §6.3 | `test_dm_padding_hides_length` |
+| R28 | Two real devices message each other over a bare local link, from the dashboard | §6.10 | `test_two_devices_talk`, `test_directed_broadcast_uses_real_prefix`, `test_learned_peers_and_targets_deduplicated` |
 
 ```bash
-pytest -q          # 80 passed
+pytest -q          # 83 passed
 ```
 
 ---
@@ -971,9 +990,10 @@ spyhack/
 │   ├── message.py       envelope construction and 8-stage validation
 │   ├── store.py         SQLite store-and-forward database (thread-safe)
 │   ├── node.py          flooding, anti-entropy, rate limiting, delivery
-│   ├── transport.py     UDP broadcast/unicast transport; in-memory radio simulator
+│   ├── transport.py     UDP transport: per-adapter directed broadcast, learned + manual unicast peers; in-memory radio
 │   ├── geo.py           haversine, bearing, compass, walking time
 │   ├── chat.py          interactive terminal client
+│   ├── live.py          real node behind the dashboard's DarkMesh Live tab (two-laptop demo)
 │   ├── sim.py           Manchester blackout scenario (terminal)
 │   ├── drill.py         offline drill: real UDP on loopback, a node dies and rejoins from disk
 │   └── demo.py          step-able, distance-based map scenario with frame tracing
@@ -981,7 +1001,7 @@ spyhack/
 └── cli.py               `spyhack` command (phish, truth, mesh, bench, web)
 benchmarks/              PhishGuard RESULTS.md, roc.svg, results.json, baseline_v1.json; truthlens/ (data/ is git-ignored)
 samples/                 emails/ (5 phishing + 2 legitimate), articles/ (1 viral + 1 sourced), media/ (3 synthetic images)
-tests/                   80 pytest cases
+tests/                   83 pytest cases
 DEMO.md                  three 3-minute pitches, one per challenge, with the Wi-Fi-off procedure
 QA.md                    expected judge questions and our answers
 ```

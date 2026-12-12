@@ -8,7 +8,7 @@ The guide says judges will ask "why did you do it this way?", and that we must b
 Every verdict has to be explainable to the person acting on it. With an additive rule model, the explanation *is* the model (§3.1). It needs no training data, runs offline and can be audited line by line. We still measure it like an ML model: held-out splits, ROC curves, false-positive rates. Its form is exactly a linear log-odds model, so the weights can be fitted later by logistic regression without losing the explanations (§10).
 
 **Did you use AI tools?**
-Yes, as the rules allow. Every design decision is written down with its reasoning in the README, and the test suite (80 tests) pins the behaviour we claim.
+Yes, as the rules allow. Every design decision is written down with its reasoning in the README, and the test suite (83 tests) pins the behaviour we claim.
 
 **Is the data safe?**
 Everything in the demo is synthetic or fictional. The benchmarks use public research corpora under their licences, downloaded on demand and never committed (§12).
@@ -85,7 +85,10 @@ It's small enough to explain and verify completely in a hackathon, and it demons
 ## DarkMesh
 
 **Does it really work without Wi-Fi?**
-Yes. `spyhack mesh drill` runs the real stack (UDP sockets, SQLite, keys) on 127.0.0.1, so it passes in aeroplane mode. Between devices, a phone hotspot with no SIM or uplink is enough, because DarkMesh needs no internet, DNS or server (§6.11).
+Yes, and we just showed it: two laptops on stage with no router and no internet, joined only by a phone hotspot with mobile data off (or one Ethernet cable with Wi-Fi off). The phone is only a radio; DarkMesh needs no internet, DNS or server. Each node broadcasts on every local adapter's subnet, learns the other device's address from the first frame it hears, and falls back to typed-in unicast if a hotspot blocks broadcast (§6.8). `spyhack mesh drill` also runs the real stack on 127.0.0.1, so it passes in aeroplane mode (§6.11).
+
+**Isn't a phone hotspot just Wi-Fi?**
+It's a Wi-Fi *radio*, which is exactly what survives a blackout: every phone and laptop has one. There's no router, no internet uplink and no server in the path. With the cable instead, Wi-Fi is fully off and it still works.
 
 **What happens when devices join and leave?**
 Every device stores what it has seen and re-advertises it every few seconds. A device that dies loses nothing, and when it comes back it asks for what it missed. The drill proves this: a node is switched off, misses a DM and a pin, reloads from disk, catches up and decrypts. On the live map you can drag anyone out of range and back.

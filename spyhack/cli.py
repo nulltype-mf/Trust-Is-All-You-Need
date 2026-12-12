@@ -145,6 +145,53 @@ def cmd_mesh_chat(a) -> int:
     return 0
 
 
+def cmd_mesh_doctor(a) -> int:
+    """Pre-flight check for a two-laptop demo: adapters, firewall, and who answers on the link."""
+    import subprocess
+    import time
+
+    from .darkmesh.live import FIREWALL_CMD, LiveMesh
+    from .darkmesh.transport import local_interfaces
+
+    print("1. Network adapters (the other laptop must share one of these networks):")
+    ifs = [i for i in local_interfaces() if not i["name"].startswith("vEthernet")]
+    for i in ifs:
+        kind = "  <- link-local: cable or ad-hoc link" if i["ip"].startswith("169.254.") else ""
+        print(f"     {i['name'] or 'adapter':30} {i['ip']}/{i['prefix']}{kind}")
+    if not ifs:
+        print("     none! Join the phone hotspot or plug in the Ethernet cable.")
+    if sys.platform == "win32":
+        print("2. Windows Firewall rule for UDP", a.port)
+        r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                            f"Get-NetFirewallRule -DisplayName 'DarkMesh UDP {a.port}' -ErrorAction SilentlyContinue "
+                            "| Where-Object Enabled -eq 'True' | Measure-Object | Select-Object -ExpandProperty Count"],
+                           capture_output=True, text=True)
+        if r.stdout.strip() not in ("", "0"):
+            print("     OK: inbound UDP is allowed on every network profile")
+        else:
+            print("     MISSING. Incoming messages will be blocked on a hotspot or cable ('Public' network).")
+            print("     Fix: open PowerShell as administrator and run:\n       " + FIREWALL_CMD.format(port=a.port))
+    print(f"3. Listening for other DarkMesh devices for {a.seconds} s (start this on the other laptop too)...")
+    lm = LiveMesh(_home(a), a.port)
+    lm.start(a.name)
+    try:
+        end = time.time() + a.seconds
+        while time.time() < end:
+            time.sleep(1)
+        st = lm.state()
+    finally:
+        lm.stop()
+    found = [p for p in st["peers"] if p["ip"]]
+    for p in found:
+        print(f"     FOUND {p['name']} ({p['id']}) at {p['ip']}")
+    if found:
+        print("Ready: the two devices can talk. Start 'spyhack web' and open the DarkMesh Live tab.")
+        return 0
+    print("     nobody answered. Check both laptops are on the same hotspot/cable, the firewall rule exists on")
+    print("     BOTH, and the other laptop is running 'spyhack mesh doctor' or the DarkMesh Live tab right now.")
+    return 1
+
+
 def cmd_mesh_sim(a) -> int:
     from .darkmesh.sim import main
 
@@ -266,6 +313,12 @@ def build_parser() -> argparse.ArgumentParser:
     ch.add_argument("--port", type=int, default=47474)
     ch.add_argument("--peer", action="append", default=[], help="host:port unicast peer, repeatable")
     ch.set_defaults(fn=cmd_mesh_chat)
+    dc = ms.add_parser("doctor", help="pre-flight check for a two-laptop demo: adapters, firewall, peers")
+    dc.add_argument("--home")
+    dc.add_argument("--name", help="device name (default: saved identity or computer name)")
+    dc.add_argument("--port", type=int, default=47474)
+    dc.add_argument("--seconds", type=int, default=12)
+    dc.set_defaults(fn=cmd_mesh_doctor)
     sm = ms.add_parser("sim", help="run the Manchester blackout simulation")
     sm.add_argument("--no-colour", action="store_true")
     sm.set_defaults(fn=cmd_mesh_sim)

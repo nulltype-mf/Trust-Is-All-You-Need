@@ -188,3 +188,27 @@ label.filebtn:hover { border-color: #555; }
 .team { list-style: none; padding: 0; margin: 0 0 10px; } .team li { padding: 4px 0; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
 .dot.phish { background: var(--phish); } .dot.truth { background: var(--truth); } .dot.mesh { background: var(--mesh); }
+
+/* DarkMesh Live */
+.lv-join { max-width: 640px; }
+.lv-status { border-radius: 10px; padding: 14px 18px; margin: 12px 0; border: 1px solid var(--line); background: var(--card); }
+.lv-status.ok { border-color: var(--mesh); background: #10261e; }
+.lv-status.wait { border-color: var(--warning); background: #2a2412; }
+.lv-me { font-size: 20px; font-weight: 700; }
+.lv-link { margin-top: 6px; font-weight: 600; }
+.lv-status.ok .lv-link { color: var(--mesh); } .lv-status.wait .lv-link { color: var(--warning); }
+.lv-err { color: var(--critical); font-weight: 600; margin-bottom: 6px; }
+.lv-chat { list-style: none; padding: 0; margin: 0 0 8px; height: 360px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.lv-chat li { max-width: 78%; padding: 8px 12px; border-radius: 12px; background: #262b30; align-self: flex-start; }
+.lv-chat li.mine { align-self: flex-end; background: #17324d; }
+.lv-chat li.dm { border: 1px solid var(--violet); } .lv-chat li.sos { border: 2px solid var(--critical); background: #3a1717; }
+.lv-chat li.mute { background: none; align-self: center; }
+.lv-chat .who { font-size: 12px; color: var(--mute); } .lv-chat .txt { font-size: 17px; overflow-wrap: anywhere; }
+.lv-peer { padding: 6px 0 6px 12px; border-left: 3px solid var(--line); margin: 6px 0; }
+.lv-peer.on { border-color: var(--mesh); } .lv-peer div { font-size: 13px; }
+.lv-ifs { width: 100%; font-size: 13px; border-collapse: collapse; } .lv-ifs td { padding: 2px 0; }
+.mono { font-family: ui-monospace, Consolas, monospace; }
+.lv-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lv-stats div { display: flex; flex-direction: column; } .lv-stats b { font-size: 20px; }
+.lv-help { padding-left: 18px; font-size: 14px; } .lv-help code { display: block; margin: 6px 0; padding: 8px; background: #111; border-radius: 6px; font-size: 12px; user-select: all; overflow-wrap: anywhere; }
+.log .peer, .log .link { color: var(--mesh); } .log .sent { color: #9cc7f0; }

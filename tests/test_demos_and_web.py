@@ -170,7 +170,7 @@ def test_web_pages_and_csp(server):
     assert b'id="home" class="tab on' in body and b'data-goto="phish"' in body  # welcome page is the landing tab
     assert "script-src 'self'" in headers["Content-Security-Policy"] and "unsafe-inline" not in headers[
         "Content-Security-Policy"]
-    for name in ("app.js", "phish.js", "truth.js", "mesh.js", "app.css", "logo.svg"):
+    for name in ("app.js", "phish.js", "truth.js", "mesh.js", "live.js", "app.css", "logo.svg"):
         assert _req(server, "GET", "/static/" + name)[0] == 200
     assert _req(server, "GET", "/static/../__init__.py")[0] == 404
 
@@ -183,6 +183,9 @@ def test_web_apis(server):
     assert len(st["nodes"]) == 9
     nxt = json.loads(_req(server, "POST", "/api/mesh/next", {})[2])
     assert nxt["scene"] == 1 and nxt["timeline"]
+    live = json.loads(_req(server, "GET", "/api/live/state")[2])
+    assert live["running"] is False and "New-NetFirewallRule" in live["firewall"]
+    assert _req(server, "POST", "/api/live/send", {"text": "hi"})[0] == 400  # must join first
 
 
 def test_web_rejects_foreign_host_and_non_json(server):

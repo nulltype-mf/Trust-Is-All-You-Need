@@ -41,6 +41,8 @@ class Node:
         self._last_hello = -1e18
         self._rate: dict[str, deque] = defaultdict(deque)
         self.position: tuple[float, float] | None = None
+        self._rejected: deque[str] = deque(maxlen=512)  # IDs already rejected: the same frame often arrives by
+        #                                                 several routes (broadcast + unicast), report it once
 
     # ---------------------------------------------------------------- lifecycle
     @property
@@ -134,11 +136,12 @@ class Node:
         except (KeyError, TypeError):
             self.stats["rejected"] += 1
             return
-        if self.store.has(mid):
+        if self.store.has(mid) or mid in self._rejected:
             self.stats["duplicates"] += 1
             return
         err = M.validate(env, now)
         if err:
+            self._rejected.append(mid)
             self.stats["rejected"] += 1
             self.on_event("rejected", {"from": env.get("from"), "reason": err})
             return

@@ -15,7 +15,8 @@ spyhack web                    # leave running; open http://127.0.0.1:8026 in a 
 - [ ] DarkMesh: press **Reset** so it shows 0/8.
 - [ ] A terminal is open in the repo, with large font, for the backup commands.
 - [ ] `benchmarks/RESULTS.md` (PhishGuard) and `benchmarks/truthlens/RESULTS.md` are open in a browser tab or preview.
-- [ ] Going Dark: **Wi-Fi and mobile data are already off.** Everything still works: the dashboard is on 127.0.0.1.
+- [ ] Going Dark: **no venue Wi-Fi, no internet.** Everything still works: the dashboard is on 127.0.0.1.
+- [ ] DarkMesh Live (two laptops): both on the phone hotspot (mobile data off) or the Ethernet cable; `spyhack mesh doctor` says **FOUND** on both; both joined on the **DarkMesh Live** tab with a green banner; **Clear history** pressed on both. Full procedure below (§3, "Two real laptops on stage").
 
 **If the browser fails**, every story also runs in the terminal: `spyhack phish samples/emails/*.eml`, `spyhack truth check samples/articles/viral_post.txt`, `spyhack mesh drill`, `spyhack mesh sim`.
 
@@ -68,7 +69,7 @@ The guide says to be ready to *"run your tool on an article, image or clip the j
 **One sentence:**
 > "When power, mobile and internet all fail, people can't find each other or a safe place. DarkMesh lets ordinary phones and laptops pass signed, encrypted messages and map pins from device to device, carried across the city by people walking between groups."
 
-**Turn Wi-Fi and mobile data off before you start, and show the judges.** The dashboard and the drill both run on 127.0.0.1.
+**No venue Wi-Fi and no internet.** The map and the drill run on 127.0.0.1; the live demo runs between two laptops joined only by a phone hotspot with mobile data off (or one Ethernet cable, with Wi-Fi off).
 
 | Time | Do | Say |
 |---|---|---|
@@ -78,24 +79,38 @@ The guide says to be ready to *"run your tool on an article, image or clip the j
 | 0:40 | **Next step** (*Mallory attacks*) | "Mallory forges a message from Alice and alters Ben's. Both are rejected: the ID is the hash of the key, and the signature fails. A bad relay can drop messages, never fake them." |
 | 0:55 | **Next step** ×3 (Dev cycles) | "Dev is a data mule: a digital dead drop. Dev's phone asks the groups for what it's missing and carries it across. The SOS crosses the city." |
 | 1:20 | **Next step** (*Encrypted reply delivered*). The inspector opens on Dev, then Chloe, with the route drawn. | "Dev carried Alice's reply and *cannot read it*: that's the real decryption failure. 'What any relay learns': who, to whom, when, and a padded size. Chloe reads it, and gets walking directions to the meeting point Alice pinned, with no map server." |
-| 1:40 | Terminal: `spyhack mesh drill` | "Real sockets, Wi-Fi off. Chloe's phone dies, misses a message, comes back from disk and catches up. 8 out of 8 checks." |
+| 1:40 | **DarkMesh Live** tab on the projected laptop. The teammate on laptop B sends "Can you hear me?", then a private message, then presses **Send a forged message**. | "Two real laptops, no router, no internet. His message is on my screen, signature checked. A private one only my laptop can open. And a forgery pretending to be him: rejected, on screen." (Backup if the link fails: `spyhack mesh drill`, 8/8 checks on one machine.) |
 | 1:50 | Limits | "Sender and recipient are still visible to relays. Sybil spam needs proof-of-work. Wi-Fi range is about 100 m, so the next transport is LoRa. Android is untested." |
 | 2:00 | Stop. Questions. | |
 
 **Free play, if a judge asks:** drag anyone out of range and back (devices leaving and joining); send a DM from any node; press **Mallory attacks** at any moment.
 
-**Two real laptops (if there's time and a phone hotspot with no SIM):**
+### Two real laptops on stage (DarkMesh Live)
 
-```bash
-# laptop A                                   # laptop B
-spyhack mesh init alice                      spyhack mesh init bob
-spyhack mesh chat                            spyhack mesh chat
-> /here 53.4668 -2.2339                      > /here 53.4700 -2.2400
-> /pin meet Library side entrance            > /near meet
-> /dm bob meet at the pin, 18:00             > /inbox
+**The link.** No venue Wi-Fi is needed. Use one of:
+
+- **A phone hotspot with mobile data off.** Android phones allow this; an iPhone only offers a hotspot with mobile data on. Both laptops join it and report "No internet", which is the point: the phone is only a radio.
+- **One Ethernet cable** between the two laptops (USB-C adapters if needed), with Wi-Fi switched off. Windows gives both a 169.254.x.x link-local address by itself after about 30 s.
+- Not Windows "Mobile hotspot": it refuses to start without an internet connection to share.
+
+**Once per laptop, beforehand (administrator PowerShell).** A hotspot or cable network is "Public" to Windows, and Windows Firewall drops unsolicited incoming UDP there:
+
+```powershell
+New-NetFirewallRule -DisplayName "DarkMesh UDP 47474" -Direction Inbound -Protocol UDP -LocalPort 47474 -Action Allow -Profile Any
 ```
 
-If the hotspot blocks broadcast, add `--peer <other-ip>:47474` on both sides. On one machine with no network at all, use two terminals:
+**Before the pitch (both laptops on the link):**
+
+```bash
+spyhack mesh doctor     # adapters, firewall rule, and "FOUND <other laptop> at <ip>"
+spyhack web             # → http://127.0.0.1:8026 → DarkMesh Live → type a name → Join the mesh
+```
+
+Wait for the green **"Linked directly to …"** banner on both, then press **Clear history** on both. The projected laptop is the *receiver*, so everything the audience needs to see happens on the projector: the incoming post, the 🔒 private message, and the red **✗ REJECTED … (spoofed)** line when the other laptop presses **Send a forged message**.
+
+**If the banner stays amber:** each laptop lists its addresses under "How this device is connected". Type the *other* laptop's address into "Other laptop's IP" → **Add** (unicast fallback for hotspots with client isolation). If still nothing, the firewall rule is missing on one side.
+
+**Terminal alternative** (same network code): `spyhack mesh init alice` then `spyhack mesh chat` on each laptop; add `--peer <other-ip>:47474` if broadcast is blocked. On one machine with no network at all, use two terminals:
 
 ```bash
 spyhack mesh init alice --home ./a    &&  spyhack mesh chat --home ./a --port 47501 --peer 127.0.0.1:47502
