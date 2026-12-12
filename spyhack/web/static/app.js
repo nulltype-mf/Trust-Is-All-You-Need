@@ -56,6 +56,11 @@ document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click
   location.hash = b.dataset.tab;
   window.dispatchEvent(new CustomEvent("tab", { detail: b.dataset.tab }));
 }));
+// Welcome page buttons and the brand jump to a tab.
+document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => {
+  const t = document.querySelector(`.tabs button[data-tab="${b.dataset.goto}"]`);
+  if (t) { t.click(); scrollTo(0, 0); }
+}));
 window.addEventListener("load", () => {
   const h = location.hash.slice(1);
   const b = document.querySelector(`.tabs button[data-tab="${h}"]`);

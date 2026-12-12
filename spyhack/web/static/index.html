@@ -9,17 +9,93 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand">Trust Is All You Need</div>
+  <button class="brand" data-goto="home" title="Back to the welcome page">Trust Is All You Need</button>
   <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="phish" class="on">PhishGuard<small>Is this email phishing?</small></button>
+    <button role="tab" data-tab="home" class="on">Welcome<small>Start here</small></button>
+    <button role="tab" data-tab="phish">PhishGuard<small>Is this email phishing?</small></button>
     <button role="tab" data-tab="truth">TruthLens<small>Can I trust this?</small></button>
     <button role="tab" data-tab="mesh">DarkMesh<small>Messaging with no network</small></button>
   </nav>
   <div class="offline">Runs offline · nothing leaves this computer</div>
 </header>
 
+<!-- ============================== Welcome ============================== -->
+<main id="home" class="tab on wide">
+  <section class="hero">
+    <p class="kicker">Spyhack 2026 · three challenges · one rule</p>
+    <h1 class="hero-title">Trust Is All You Need</h1>
+    <p class="hero-sub">Three offline tools for when you can't trust your <b class="c-phish">inbox</b>, your
+      <b class="c-truth">feed</b>, or your <b class="c-mesh">network</b>. Every verdict comes with its evidence.</p>
+    <div class="facts">
+      <span><b>100%</b> offline: nothing leaves this computer</span>
+      <span><b>80</b> automated tests</span>
+      <span><b>1</b> dependency</span>
+      <span>measured on <b>public data</b> with held-out tests</span>
+    </div>
+  </section>
+
+  <section class="tool-cards">
+    <article class="tool phish">
+      <p class="tool-tag">Main challenge · NCSC Problem Book</p>
+      <h2>PhishGuard</h2>
+      <p class="tool-q">“Is this email phishing?”</p>
+      <p>Shows <i>why</i> an email is dangerous, in plain English and on the email itself: lookalike senders,
+        links that lie, risky attachments, pressure tactics. Then it walks you through reporting it to the NCSC.</p>
+      <ul>
+        <li><b>83%</b> precision, <b>2.9%</b> false alarms on 2025 phishing it never saw</li>
+        <li>Try: <i>Lookalike PayPal</i>, then <i>“Your IT desk”</i></li>
+      </ul>
+      <button class="go" data-goto="phish">Open PhishGuard →</button>
+    </article>
+    <article class="tool truth">
+      <p class="tool-tag">Side challenge · No Time to Lie</p>
+      <h2>TruthLens</h2>
+      <p class="tool-q">“Can I trust this?”</p>
+      <p>Drop in any image, clip or article. See who signed it, what the file says about itself (AI labels,
+        camera, editing) and which persuasion tricks the text uses. Each piece of evidence says how far to trust it.</p>
+      <ul>
+        <li><b>94%</b> precision on 15,883 real headlines · <b>5,000/5,000</b> tampered files caught</li>
+        <li>Try: drop your own photo, or <i>AI image with its labels intact</i></li>
+      </ul>
+      <button class="go" data-goto="truth">Open TruthLens →</button>
+    </article>
+    <article class="tool mesh">
+      <p class="tool-tag">Side challenge · Going Dark</p>
+      <h2>DarkMesh</h2>
+      <p class="tool-q">“How do we talk when everything is down?”</p>
+      <p>Phones and laptops pass signed, encrypted messages and map pins from device to device, with no server or
+        internet. People walking between groups carry messages they can't read: a digital dead drop.</p>
+      <ul>
+        <li>Forgeries rejected · relays can't read private messages · works with Wi-Fi off</li>
+        <li>Try: press <i>Play all</i> and watch the Manchester blackout</li>
+      </ul>
+      <button class="go" data-goto="mesh">Open DarkMesh →</button>
+    </article>
+  </section>
+
+  <section class="home-row">
+    <div class="card">
+      <h3>How to judge it in a minute</h3>
+      <ol class="steps">
+        <li>Open a tool above and click any example. Every result is produced live by the same code as the command line.</li>
+        <li>Bring your own: drag an <b>.eml</b> onto PhishGuard, or any image, clip or article onto TruthLens.</li>
+        <li>Check the numbers: <code>spyhack bench run</code> reproduces every figure on this page.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>The team</h3>
+      <ul class="team">
+        <li><span class="dot phish"></span><b>Mason Fung</b> · PhishGuard</li>
+        <li><span class="dot truth"></span><b>Radin Khalaj</b> · TruthLens</li>
+        <li><span class="dot mesh"></span><b>Martin Donadini</b> · DarkMesh</li>
+      </ul>
+      <p class="mute">All demo data is synthetic, fictional or public.</p>
+    </div>
+  </section>
+</main>
+
 <!-- ============================== PhishGuard ============================== -->
-<main id="phish" class="tab on">
+<main id="phish" class="tab">
   <p class="oneliner"><b>The problem (NCSC Problem Book):</b> phishing works because the person deciding whether to click has
     seconds, no expertise and no explanation. PhishGuard gives them the <b>why</b> and the <b>next step</b>.</p>
   <section class="intro">
