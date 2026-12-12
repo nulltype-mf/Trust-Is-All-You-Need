@@ -1,3 +1,5 @@
+<p align="center"><img src="spyhack/web/static/logo.svg" alt="Trust Is All You Need logo" width="140"></p>
+
 # Trust Is All You Need
 
 **PhishGuard · TruthLens · DarkMesh**, built at Spyhack 2026

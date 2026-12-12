@@ -36,7 +36,7 @@ from ..truthlens.media import analyze_upload
 
 MAX_BODY = 40 * 1024 * 1024  # base64 of a ~30 MB file: images and short clips from judges
 STATIC = {"app.css": "text/css", "app.js": "text/javascript", "phish.js": "text/javascript",
-          "truth.js": "text/javascript", "mesh.js": "text/javascript"}
+          "truth.js": "text/javascript", "mesh.js": "text/javascript", "logo.svg": "image/svg+xml"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 SAMPLES = Path(__file__).resolve().parents[2] / "samples"  # present in a source checkout

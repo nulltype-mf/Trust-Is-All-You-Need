@@ -170,7 +170,7 @@ def test_web_pages_and_csp(server):
     assert b'id="home" class="tab on' in body and b'data-goto="phish"' in body  # welcome page is the landing tab
     assert "script-src 'self'" in headers["Content-Security-Policy"] and "unsafe-inline" not in headers[
         "Content-Security-Policy"]
-    for name in ("app.js", "phish.js", "truth.js", "mesh.js", "app.css"):
+    for name in ("app.js", "phish.js", "truth.js", "mesh.js", "app.css", "logo.svg"):
         assert _req(server, "GET", "/static/" + name)[0] == 200
     assert _req(server, "GET", "/static/../__init__.py")[0] == 404
 

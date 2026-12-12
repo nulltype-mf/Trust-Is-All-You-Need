@@ -156,7 +156,9 @@ label.filebtn:hover { border-color: #555; }
 #tl-text { height: 110px; }
 
 /* welcome page */
-.brand { background: none; border: 0; padding: 0; cursor: pointer; }
+.brand { background: none; border: 0; padding: 0; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+.hero-logo { float: right; margin: -10px 0 10px 24px; filter: drop-shadow(0 10px 28px rgba(0,0,0,.5)); }
+@media (max-width: 700px) { .hero-logo { display: none; } }
 :root { --phish: #ff4d5a; --truth: #ffb020; --mesh: #2fe3a0; }
 .c-phish { color: var(--phish); } .c-truth { color: var(--truth); } .c-mesh { color: var(--mesh); }
 .hero { position: relative; padding: 52px 40px 38px; margin-top: 6px; border-radius: 18px; border: 1px solid var(--line);
