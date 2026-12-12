@@ -209,7 +209,7 @@ def cmd_web(a) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="spyhack", description="Spyhack 2026 toolkit")
+    p = argparse.ArgumentParser(prog="spyhack", description="Trust Is All You Need: PhishGuard, TruthLens and DarkMesh")
     sub = p.add_subparsers(dest="tool", required=True)
 
     ph = sub.add_parser("phish", help="PhishGuard: analyse .eml files for phishing")

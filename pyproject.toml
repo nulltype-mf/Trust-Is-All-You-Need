@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "spyhack"
 version = "0.1.0"
-description = "Spyhack 2026: PhishGuard, TruthLens and DarkMesh"
+description = "Trust Is All You Need: PhishGuard, TruthLens and DarkMesh (Spyhack 2026)"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["cryptography>=42"]

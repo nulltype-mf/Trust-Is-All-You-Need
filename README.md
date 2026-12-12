@@ -1,4 +1,6 @@
-# Spyhack 2026: PhishGuard · TruthLens · DarkMesh
+# Trust Is All You Need
+
+**PhishGuard · TruthLens · DarkMesh**, built at Spyhack 2026
 
 > **Three offline-first, explainable security tools** for when you can't trust your inbox, your news feed or your network.
 
