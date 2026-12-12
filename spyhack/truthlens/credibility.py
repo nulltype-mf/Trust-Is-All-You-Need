@@ -50,6 +50,22 @@ RULES = [
                 r"poison(ed|ing)?|genocide|they('re| are) coming)\b", re.I)),
 ]
 
+# Headline cues from the clickbait literature (Chakraborty et al. 2016; Potthast et al. 2016). Each was
+# checked on the development half of the public clickbait corpus before use: see benchmarks/truthlens.
+HEADLINE_CUES = [
+    ("talks to you", re.compile(r"\b(you|your|you're|you'll|youre|yourself)\b", re.I)),
+    ("withholds the point", re.compile(r"^(this|these|here'?s|here is|here are|that|why|how|what)\b", re.I)),
+    ("list format", re.compile(r"^\d+\s+(?!percent\b|%|years?\b|dead\b|killed\b|people (dead|killed|die)\b)", re.I)),
+    ("quiz", re.compile(r"\b(which|what)\b.{0,40}\b(are you|should you|you are)\b|\bquiz\b|\bcan you\b", re.I)),
+    ("hype words", re.compile(r"\b(ever|literally|totally|absolutely|awesome|adorable|amazing|epic|insane|omg|wtf|lol|"
+                              r"hilarious|genius|unbelievable|mind-?blowing|incredible|cutest)\b", re.I)),
+]
+
+
+def headline_cues(headline: str) -> list[tuple[str, re.Match]]:
+    return [(name, m) for name, rx in HEADLINE_CUES if (m := rx.search(headline))]
+
+
 CITATION_RE = re.compile(r"\b(according to|reported by|published in|said in a statement|told (the )?\w+|"
                          r"doi:|et al\.|https?://|source:)\b", re.I)
 NUMBER_CLAIM_RE = re.compile(r"\b\d[\d,.]*\s?(%|percent|per cent|times|million|billion|people|deaths|cases)(?!\w)",
@@ -77,6 +93,19 @@ def analyze_text(text: str, source_url: str | None = None) -> Report:
         matches = {m.group(0).strip() for m in found}
         if matches:
             report.add(check, sev, title, expl, ", ".join(f"“{m}”" for m in sorted(matches)[:4]))
+
+    # Treat a short first line as the headline (how articles and posts are usually pasted).
+    first = text.strip().split("\n", 1)[0].strip()
+    offset = text.find(first) if first else 0
+    if first and len(first.split()) <= 25:
+        cues = headline_cues(first)
+        if cues:
+            spans += [{"start": offset + m.start(), "end": offset + m.end(), "check": "clickbait-headline",
+                       "severity": "medium"} for _, m in cues]
+            report.add("clickbait-headline", "medium", "Clickbait-style headline",
+                       "The headline is built to make you click rather than to inform: it talks to you directly, "
+                       "hides the point, uses a list or quiz format, or leans on hype words.",
+                       "; ".join(f"{name}: “{m.group(0).strip()}”" for name, m in cues))
 
     caps = [w for w in words if len(w) >= 4 and w.isupper()]
     if len(caps) >= 3 and len(caps) / n > 0.05:

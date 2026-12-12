@@ -76,3 +76,7 @@ class Store:
             if p["node_id"].startswith(key) or p["name"].lower() == key:
                 return p
         return None
+
+    def close(self) -> None:
+        with self._lock:
+            self._db.close()

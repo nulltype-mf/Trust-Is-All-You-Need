@@ -80,8 +80,10 @@
       }
       if (total < 100) { const rest = el("div"); rest.style.flex = `${100 - total} 1 0`; rest.style.background = "#2a2a2a"; bar.append(rest); }
       right.append(bar);
-    } else {
-      right.append(el("p", null, "No warning signs found. That is good, but not a guarantee: if an email asks you to "
+    }
+    if (d.score < 25) {
+      right.append(el("p", null, (scored.length ? "Only weak warning signs. " : "No warning signs found. ")
+        + "That is good, but not a guarantee: if an email asks you to "
         + "log in or pay, go to the website yourself instead of using its link."));
     }
     add(v, num, right);
@@ -186,6 +188,17 @@
     return c;
   }
 
+  function openFile(f) {
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) { out.textContent = "That file is over 10 MB; PhishGuard reads the first 10 MB."; }
+    const r = new FileReader();
+    r.onload = () => { $("#ph-raw").value = String(r.result); $("#ph-go").click(); };
+    r.readAsText(f.slice(0, 10 * 1024 * 1024));
+  }
+  $("#ph-file").addEventListener("change", e => openFile(e.target.files[0]));
+  const box = $("#ph-paste-box");
+  box.addEventListener("dragover", e => { e.preventDefault(); box.open = true; });
+  box.addEventListener("drop", e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
   $("#ph-go").addEventListener("click", () => {
     document.querySelectorAll("#ph-gallery button").forEach(x => x.classList.remove("on"));
     analyse($("#ph-raw").value);

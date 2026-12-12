@@ -141,3 +141,16 @@ code.addr { background: #2a2a2a; padding: 1px 6px; border-radius: 4px; }
 .item .lock { font-weight: 700; }
 .item .lock.no { color: var(--serious); } .item .lock.yes { color: var(--good); }
 .mail-body + h3 { margin-top: 16px; }
+.item button.nav { display: block; margin-top: 4px; padding: 3px 8px; font-size: 12px; color: var(--warning); border-color: #4a3d14; background: #241f10; }
+.oneliner { background: #1d2a3a; border-left: 4px solid var(--blue); padding: 10px 14px; border-radius: 6px; margin: 0 0 16px; color: #dfe9f5; }
+.drop { display: block; border: 2px dashed #3a4a5a; border-radius: 12px; padding: 26px; text-align: center; cursor: pointer; color: var(--mute); margin: 12px 0; }
+.drop b { color: var(--text); display: block; font-size: 17px; margin-bottom: 4px; }
+.drop.over, .drop:focus { border-color: var(--blue); background: #172230; outline: none; }
+.media-grid { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
+@media (max-width: 800px) { .media-grid { grid-template-columns: 1fr; } }
+.preview { max-width: 100%; max-height: 300px; border-radius: 8px; background: #000; display: block; }
+.conf { font-size: 12px; color: var(--mute); }
+.fp.small { font-size: 11px; word-break: break-all; }
+label.filebtn { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+label.filebtn:hover { border-color: #555; }
+#tl-text { height: 110px; }

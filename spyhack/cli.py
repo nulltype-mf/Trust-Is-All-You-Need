@@ -30,7 +30,7 @@ def cmd_phish(a) -> int:
 
     worst = 0
     for path in a.files:
-        report = analyze_email(_read(path))
+        report = analyze_email(_read(path), a.authserv)
         worst = max(worst, report.score)
         if a.json:
             print(json.dumps({"file": path, **report.to_dict()}, indent=2, ensure_ascii=False))
@@ -152,23 +152,44 @@ def cmd_mesh_sim(a) -> int:
     return 0
 
 
+def cmd_mesh_drill(a) -> int:
+    from .darkmesh.drill import main
+
+    return main()
+
+
 # -------------------------------------------------------------------- benchmark
 def cmd_bench_fetch(a) -> int:
     from .phishguard.benchmark import fetch
+    from .truthlens.benchmark import fetch as fetch_truth
 
-    print("Downloading public corpora (about 45 MB): Nazario phishing (CC BY 4.0) and SpamAssassin ham.")
-    print("These are real phishing emails. They are parsed in memory only; never open or forward them.")
+    print("Downloading public corpora (about 47 MB): Nazario phishing (CC BY 4.0), SpamAssassin ham,")
+    print("the clickbait headline corpus (Chakraborty et al. 2016) and LIAR (Wang 2017).")
+    print("The phishing emails are real. They are parsed in memory only; never open or forward them.")
     fetch(Path(a.out) / "data")
+    fetch_truth(Path(a.out) / "data" / "truth")
     return 0
 
 
 def cmd_bench_run(a) -> int:
-    from .phishguard.benchmark import run, write_reports
-
     out = Path(a.out)
     if not (out / "data").exists():
         print(f"no corpus in {out / 'data'}; run 'spyhack bench fetch' first")
         return 1
+    if a.tool in ("truth", "all"):
+        from .truthlens import benchmark as tb
+
+        r = tb.run(out / "data" / "truth")
+        tb.write_reports(r, out / "truthlens")
+        h = r["headlines"]["test"]["v2"]
+        print(f"  TruthLens headlines (held-out): precision {h['precision']:.3f} recall {h['recall']:.3f} "
+              f"FPR {h['fpr']:.3f}; LIAR AUC {r['liar']['auc_false_vs_true']:.3f} (chance = 0.5, by design); "
+              f"tampering caught {r['provenance']['content_mutations'].get('TAMPERED', 0)}/"
+              f"{r['provenance']['trials']}\n  wrote {out / 'truthlens' / 'RESULTS.md'}")
+        if a.tool == "truth":
+            return 0
+    from .phishguard.benchmark import run, write_reports
+
     results = run(out / "data")
     write_reports(results, out)
     t = results["test"]
@@ -194,6 +215,8 @@ def build_parser() -> argparse.ArgumentParser:
     ph = sub.add_parser("phish", help="PhishGuard: analyse .eml files for phishing")
     ph.add_argument("files", nargs="+", help=".eml file(s), or - for stdin")
     ph.add_argument("--json", action="store_true")
+    ph.add_argument("--authserv", help="trust only Authentication-Results from this authserv-id (your MX), "
+                                       "e.g. mx.acme.co.uk; also settable via SPYHACK_AUTHSERV")
     ph.add_argument("--no-colour", action="store_true")
     ph.set_defaults(fn=cmd_phish)
 
@@ -246,6 +269,8 @@ def build_parser() -> argparse.ArgumentParser:
     sm = ms.add_parser("sim", help="run the Manchester blackout simulation")
     sm.add_argument("--no-colour", action="store_true")
     sm.set_defaults(fn=cmd_mesh_sim)
+    dr = ms.add_parser("drill", help="offline drill: real UDP on loopback, a node dies and rejoins")
+    dr.set_defaults(fn=cmd_mesh_drill)
 
     be = sub.add_parser("bench", help="PhishGuard benchmark on public labelled corpora")
     bs = be.add_subparsers(dest="action", required=True)
@@ -253,6 +278,8 @@ def build_parser() -> argparse.ArgumentParser:
                           ("run", cmd_bench_run, "score every email; write RESULTS.md, roc.svg, results.json")):
         b = bs.add_parser(name, help=hlp)
         b.add_argument("--out", default="benchmarks")
+        if name == "run":
+            b.add_argument("--tool", choices=("phish", "truth", "all"), default="all")
         b.set_defaults(fn=fn)
 
     w = sub.add_parser("web", help="local web dashboard: PhishGuard, TruthLens and the DarkMesh live map")

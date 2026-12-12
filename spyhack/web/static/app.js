@@ -25,7 +25,9 @@ async function api(path, body) {
   const opts = body === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   };
-  const r = await fetch(path, opts);
+  let r;
+  try { r = await fetch(path, opts); }
+  catch (e) { if (body !== undefined) throw e; r = await fetch(path, opts); } // retry idempotent GETs once
   const d = await r.json();
   if (d && d.error && !r.ok) throw new Error(d.error);
   return d;

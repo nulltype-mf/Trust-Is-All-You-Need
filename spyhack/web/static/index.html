@@ -20,6 +20,8 @@
 
 <!-- ============================== PhishGuard ============================== -->
 <main id="phish" class="tab on">
+  <p class="oneliner"><b>The problem (NCSC Problem Book):</b> phishing works because the person deciding whether to click has
+    seconds, no expertise and no explanation. PhishGuard gives them the <b>why</b> and the <b>next step</b>.</p>
   <section class="intro">
     <h1>Check a suspicious email</h1>
     <p>Pick an example or paste the <b>raw source</b> of an email (Outlook: File → Properties → Internet headers
@@ -27,7 +29,9 @@
     <div class="gallery" id="ph-gallery"></div>
     <details id="ph-paste-box"><summary>Paste your own email</summary>
       <textarea id="ph-raw" spellcheck="false" placeholder="Return-Path: …&#10;From: …&#10;Subject: …"></textarea>
-      <button class="go" id="ph-go">Analyse email</button>
+      <div class="row"><button class="go" id="ph-go">Analyse email</button>
+        <label class="filebtn">Open an .eml file<input type="file" id="ph-file" accept=".eml,.txt,message/rfc822" class="hidden"></label>
+        <small>or drop a saved email anywhere on this box</small></div>
     </details>
   </section>
   <div id="ph-out"></div>
@@ -35,27 +39,37 @@
 
 <!-- ============================== TruthLens =============================== -->
 <main id="truth" class="tab">
+  <p class="oneliner"><b>The problem:</b> people share pictures and posts they cannot check, and "AI-detectors" that just say
+    <i>fake</i> are wrong often enough to make things worse. TruthLens shows the <b>evidence</b> instead.</p>
   <section class="intro">
-    <h1>Where did this picture come from?</h1>
-    <p>Publishers sign what they publish. Each edit is signed again and points back to its source, so you can follow
-      a picture back to the camera. Choose what happens to the photo:</p>
-    <div class="chips" id="tl-scenarios"></div>
-  </section>
-  <div id="tl-chain"></div>
-
-  <section class="intro sep">
-    <h1>Is this post trying to manipulate me?</h1>
-    <p>TruthLens cannot tell you whether a claim is true, and neither can any tool. It <b>can</b> point out the
-      persuasion tricks that disinformation relies on, so you know when to slow down and check.</p>
+    <h1>Check something you've been sent</h1>
+    <p>Drop in a <b>picture, video clip, saved web page or text file</b>, or paste the text below. TruthLens reports what the
+      file says about itself (AI labels, camera, editing software, Content Credentials) and the persuasion tricks in
+      the text. It never says “fake”. It shows you what to check, and how much each clue is worth.</p>
+    <label class="drop" id="tl-drop" tabindex="0">
+      <input type="file" id="tl-file" class="hidden">
+      <b>Drop a file here</b> or click to choose · images, clips, .html, .txt · stays on this computer
+    </label>
+    <div class="gallery" id="tl-media"></div>
     <div class="gallery" id="tl-gallery"></div>
-    <textarea id="tl-text" placeholder="Paste a post, article or forwarded message…"></textarea>
+    <textarea id="tl-text" placeholder="…or paste a post, article or forwarded message (first line = headline)"></textarea>
     <div class="row"><input id="tl-url" placeholder="Where did you see it? (optional link)"><button class="go" id="tl-go">Check text</button></div>
   </section>
   <div id="tl-out"></div>
+
+  <section class="intro sep">
+    <h1>Proving where a picture came from</h1>
+    <p>Publishers can sign what they publish. Each edit is signed again and points back to its source, so anyone can
+      follow a picture back to the camera, offline. Choose what happens to the photo:</p>
+    <div class="chips" id="tl-scenarios"></div>
+  </section>
+  <div id="tl-chain"></div>
 </main>
 
 <!-- =============================== DarkMesh =============================== -->
 <main id="mesh" class="tab wide">
+  <p class="oneliner"><b>The problem:</b> when power, mobile and internet fail, people can't call for help, warn each other
+    or find water and shelter. DarkMesh turns ordinary phones and laptops into a network that needs no infrastructure.</p>
   <div class="mesh-grid">
     <section class="map-card">
       <div class="scene">

@@ -14,6 +14,7 @@ ChaCha20-Poly1305 open failed with that node's key.
 
 from __future__ import annotations
 
+import base64
 import json
 import math
 import threading
@@ -102,9 +103,10 @@ SCENES = [
     ("Dev cycles on to Salford", "Dev carries University's and Piccadilly's messages to Salford, and picks up "
      "Chloe's SOS. Dev is a 'data mule': the network is never connected end to end."),
     ("Dev brings the SOS home, Alice replies privately", "Back at University everyone sees the SOS. Alice "
-     "sends Chloe an end-to-end encrypted message. Dev stores and carries it, but cannot read it."),
+     "pins a public meeting point and sends Chloe an end-to-end encrypted message. Dev carries both, but can only "
+     "read the pin."),
     ("Encrypted reply delivered", "Dev returns to Salford. Cal and Dev relayed the message; only Chloe's key "
-     "opens it. Click any node to see exactly what it holds."),
+     "opens it. Chloe's device shows the way to the meeting point: distance, compass bearing, walking time."),
 ]
 
 
@@ -297,8 +299,11 @@ class MeshDemo:
             elif i == 6:
                 tl += self._move_path(MULE, offset(*GROUPS["University"], -160, 170))
                 tl.append(self._tick())
-                self.dm("alice", "chloe", "Amir is cycling over with insulin, ETA 40 min. Stay put.",
-                        "private: Alice → Chloe")
+                lat, lon = offset(*GROUPS["Salford Quays"], -60, 430)
+                mid = self.nodes["alice"].pin(lat, lon, "meet", "Meet Amir here: Quay House main entrance")
+                self._publish("alice", "pin: meeting point (Alice)", mid)
+                self.dm("alice", "chloe", "Amir is cycling over with insulin, ETA 40 min. Meet him at the "
+                        "pinned entrance.", "private: Alice → Chloe")
                 tl.append(self._flush())
             elif i == 7:
                 tl += self._move_path(MULE, offset(*GROUPS["Salford Quays"], -170, -150))
@@ -314,8 +319,14 @@ class MeshDemo:
 
     def state(self) -> dict:
         with self.lock:
-            msgs = [{"mid": mid, **v, "known_by": [n for n, node in self.nodes.items() if node.store.has(mid)]}
-                    for mid, v in self.labels.items()]
+            msgs = []
+            for mid, v in self.labels.items():
+                holders = [n for n, node in self.nodes.items() if node.store.has(mid)]
+                m = {"mid": mid, **v, "known_by": holders}
+                env = self.nodes[v["from"]].store.get(mid)
+                if env and env["t"] in ("pin", "sos") and env["body"].get("lat") is not None:
+                    m.update(lat=env["body"]["lat"], lon=env["body"]["lon"], kind=env["body"].get("kind", "sos"))
+                msgs.append(m)
             scene = SCENES[self.scene - 1] if self.scene else ("Ready", "Press Next to start the scenario.")
             return {
                 "scene": self.scene, "scenes": len(SCENES), "title": scene[0], "caption": scene[1],
@@ -341,6 +352,10 @@ class MeshDemo:
                         "bytes": len(M.canonical(env))}
                 if env["t"] == "dm":
                     item["to"] = next((n for n, x in self.nodes.items() if x.id == env["body"]["to"]), "?")
+                    ct_len = len(base64.b64decode(env["body"]["sealed"]["ct"]))
+                    item["relay_sees"] = (f"sender {env['from'][:8]}…, recipient {env['body']['to'][:8]}…, "
+                                          f"time {int(env['ts'])}, {env['hops']} hop(s), size bucket "
+                                          f"{ct_len - 16} bytes (padded; the real length is hidden)")
                     item["ciphertext"] = env["body"]["sealed"]["ct"][:64]
                     if env["from"] == node.id:
                         item["readable"], item["text"] = False, "(sent by this device; only the recipient can open it)"
@@ -355,11 +370,13 @@ class MeshDemo:
                     item["readable"] = True
                     item["text"] = f"{geo.PIN_KINDS.get(b['kind'], b['kind'])}: {b.get('note', '')}"
                     item["nav"] = geo.describe(*node.position, b["lat"], b["lon"])
+                    item["lat"], item["lon"] = b["lat"], b["lon"]
                 else:
                     b = env["body"]
                     item["readable"], item["text"] = True, b.get("text", "")
                     if env["t"] == "sos" and b.get("lat") is not None:
                         item["nav"] = geo.describe(*node.position, b["lat"], b["lon"])
+                        item["lat"], item["lon"] = b["lat"], b["lon"]
                 items.append(item)
             return {"name": name, "id": node.id, "role": self.role[name], "stats": dict(node.stats),
                     "neighbours": self.net.neighbours(name), "items": items}

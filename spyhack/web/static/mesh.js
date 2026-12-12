@@ -15,17 +15,38 @@
   let known = {};          // mid -> [names]
   let selected = null;
   let busy = false;
+  let route = null;        // {lat, lon, label, nav} drawn from the selected node
+  const PIN = { water: "💧", shelter: "⛺", medical: "✚", meet: "⚑", food: "🍞", power: "⚡", comms: "📻",
+    danger: "⚠", info: "i", sos: "SOS" };
   let started = false;
 
   const xy = ([lat, lon]) => [(lon - B.lonMin) / (B.lonMax - B.lonMin) * W, (B.latMax - lat) / (B.latMax - B.latMin) * H];
   const ll = (x, y) => [B.latMax - (y / H) * (B.latMax - B.latMin), B.lonMin + (x / W) * (B.lonMax - B.lonMin)];
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // Animation loop that always finishes: requestAnimationFrame when the tab is visible, timers otherwise
+  // (browsers pause rAF in background tabs, which would freeze a demo mid-scene).
+  function animate(dur, step) {
+    return new Promise(res => {
+      const t0 = performance.now();
+      let done = false;
+      const finish = () => { if (!done) { done = true; step(1); res(); } };
+      const frame = () => {
+        if (done) return;
+        const k = Math.min(1, (performance.now() - t0) / dur);
+        if (k >= 1) return finish();
+        step(k);
+        if (document.hidden) setTimeout(frame, 40); else requestAnimationFrame(frame);
+      };
+      frame();
+      setTimeout(finish, dur + 120); // hard guarantee
+    });
+  }
 
   // ------------------------------------------------------------------ layers
   const L = {};
   function buildMap() {
     map.textContent = "";
-    for (const name of ["bg", "range", "links", "packets", "nodes", "fx"]) L[name] = map.appendChild(svg("g"));
+    for (const name of ["bg", "range", "links", "pins", "route", "packets", "nodes", "fx"]) L[name] = map.appendChild(svg("g"));
     // 500 m grid
     const step = 500 * PX_PER_M;
     for (let x = 0; x <= W; x += step) L.bg.append(svg("line", { x1: x, y1: 0, x2: x, y2: H, stroke: "#22282d" }));
@@ -45,7 +66,33 @@
       "Manchester, schematic. No map tiles: works offline. Positions are real coordinates."));
   }
 
+  function drawPins() {
+    L.pins.textContent = ""; L.route.textContent = "";
+    // Pins shown are those known to the selected device (what that person's map would show), or to anyone.
+    for (const m of S.messages) {
+      if (m.lat === undefined) continue;
+      const holders = known[m.mid] || m.known_by;
+      if (selected ? !holders.includes(selected) : !holders.length) continue;
+      const [x, y] = xy([m.lat, m.lon]);
+      const g = svg("g", { transform: `translate(${x},${y})` });
+      const sos = m.type === "sos";
+      g.append(svg("rect", { x: -11, y: -11, width: 22, height: 22, rx: 5, fill: sos ? "#dc3c3d" : "#1d2a3a",
+        stroke: sos ? "#fff" : "#338ced", "stroke-width": 1.5 }));
+      g.append(svg("text", { y: 4, "text-anchor": "middle", "font-size": sos ? 8 : 12, "font-weight": 700, fill: "#fff" },
+        PIN[m.kind] || "•"));
+      g.append(svg("title", {}, m.label));
+      L.pins.append(g);
+    }
+    if (route && selected && pos[selected]) {
+      const [x1, y1] = xy(pos[selected]), [x2, y2] = xy([route.lat, route.lon]);
+      L.route.append(svg("line", { x1, y1, x2, y2, stroke: "#fbb315", "stroke-width": 2.5, "stroke-dasharray": "7 5" }));
+      L.route.append(svg("text", { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 8, "text-anchor": "middle", "font-size": 12,
+        "font-weight": 700, fill: "#fbb315", stroke: "#161a1d", "stroke-width": 3, "paint-order": "stroke" }, route.nav));
+    }
+  }
+
   function drawStatic() {
+    drawPins();
     L.range.textContent = ""; L.links.textContent = ""; L.nodes.textContent = "";
     const r = S.range_m * PX_PER_M;
     for (const n of S.nodes) {
@@ -91,14 +138,11 @@
     const c = f.malicious ? COL.bad : COL[f.t] || COL.post;
     const dot = svg("circle", { r: f.t === "sos" ? 6 : 5, fill: c, stroke: "#121212", "stroke-width": 1.5 });
     L.packets.append(dot);
-    const t0 = performance.now();
-    (function frame(now) {
-      const k = Math.min(1, (now - t0) / dur);
+    animate(dur, k => {
       const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       dot.setAttribute("cx", x1 + (x2 - x1) * e);
       dot.setAttribute("cy", y1 + (y2 - y1) * e);
-      if (k < 1) requestAnimationFrame(frame); else dot.remove();
-    })(t0);
+    }).then(() => dot.remove());
   }
 
   function effect(ev) {
@@ -110,14 +154,11 @@
     const txt = svg("text", { x, y: y - 22, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: colour },
       ev.kind === "rejected" ? "✗ rejected" : ev.kind === "sos" ? "SOS received" : "🔓 decrypted");
     L.fx.append(ring, txt);
-    const t0 = performance.now();
-    (function frame(now) {
-      const k = Math.min(1, (now - t0) / 1400);
+    animate(1400, k => {
       ring.setAttribute("r", 12 + 26 * k);
       ring.setAttribute("stroke-opacity", 1 - k);
       if (k > 0.6) txt.setAttribute("opacity", (1 - k) / 0.4);
-      if (k < 1) requestAnimationFrame(frame); else { ring.remove(); txt.remove(); }
-    })(t0);
+    }).then(() => { ring.remove(); txt.remove(); });
     log(ev.kind, `${ev.node}: ${ev.text}`);
   }
 
@@ -133,17 +174,12 @@
 
   async function moveTo(target, dur) {
     const from = { ...pos };
-    const t0 = performance.now();
-    await new Promise(res => {
-      (function frame(now) {
-        const k = Math.min(1, (now - t0) / dur);
-        for (const n of Object.keys(target)) {
-          const a = from[n] || target[n], b = target[n];
-          pos[n] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-        }
-        drawStatic();
-        if (k < 1) requestAnimationFrame(frame); else res();
-      })(t0);
+    await animate(dur, k => {
+      for (const n of Object.keys(target)) {
+        const a = from[n] || target[n], b = target[n];
+        pos[n] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+      }
+      drawStatic();
     });
   }
 
@@ -199,6 +235,7 @@
   }
 
   async function inspect(name) {
+    if (selected !== name) route = null;
     selected = name;
     drawStatic();
     const d = await api("/api/mesh/inspect?name=" + encodeURIComponent(name));
@@ -217,9 +254,14 @@
           it.readable ? `🔓 Decrypted with ${name}'s private key` : mine ? "🔒" : `🔒 Carrying it for ${it.to}, cannot read it`));
         c.append(el("div", it.readable ? null : "mute", it.text));
         c.append(el("div", "ct", "ciphertext: " + it.ciphertext + "…"));
+        if (it.relay_sees) c.append(el("div", "mute", "What any relay learns: " + it.relay_sees));
       } else {
         c.append(el("div", null, it.text));
-        if (it.nav) c.append(el("div", "mute", "🧭 " + it.nav));
+        if (it.nav) {
+          const b = el("button", "nav", "🧭 " + it.nav + "  · show route");
+          b.addEventListener("click", () => { route = { lat: it.lat, lon: it.lon, nav: it.nav.split(",")[0] }; drawStatic(); });
+          c.append(b);
+        }
       }
       box.append(c);
     }
@@ -252,8 +294,24 @@
     $("#mx-caption").textContent = S.caption;
   }
 
+  // A transient network error must never strand a live demo: ask the server where it is, then either
+  // retry the step (it never ran) or redraw from the server's state (it ran, but the reply was lost).
+  async function postNext() {
+    try { return await api("/api/mesh/next", {}); }
+    catch (e) {
+      if (!(e instanceof TypeError)) throw e; // server-side errors are real; only retry network failures
+      await sleep(300);
+      const st = await api("/api/mesh/state");
+      if (st.scene === S.scene) return await api("/api/mesh/next", {});
+      const tick = { now: st.now, positions: Object.fromEntries(st.nodes.map(n => [n.name, [n.lat, n.lon]])),
+        links: st.links, frames: [], control_frames: 0, bytes: 0, events: [],
+        known: Object.fromEntries(st.messages.map(m => [m.mid, m.known_by])) };
+      return { ...st, timeline: [tick], done: st.scene >= st.scenes };
+    }
+  }
+
   async function next() {
-    const d = await api("/api/mesh/next", {});
+    const d = await postNext();
     S = { ...d, now: S.now };
     setScene();
     if (d.scene === 4) log("rejected", "Mallory injects a forged post (claims to be Alice) and an altered copy of Ben's post");
@@ -261,14 +319,22 @@
     S = d;
     matrix();
     if (d.scene === 3) await inspect("cal");
-    if (d.scene === 8) await inspect("dev");
+    if (d.scene === 8) {
+      await inspect("dev");          // the relay: carried the message, cannot read it
+      log("dm", "dev carried the private message but cannot decrypt it; chloe can");
+      await sleep(4500);
+      await inspect("chloe");        // the recipient: plaintext + route to the meeting point
+      const meet = S.messages.find(m => m.kind === "meet");
+      const it = meet && (await api("/api/mesh/inspect?name=chloe")).items.find(i => i.mid === meet.mid);
+      if (it) { route = { lat: it.lat, lon: it.lon, nav: it.nav.split(",")[0] }; drawStatic(); }
+    }
     else if (selected) await inspect(selected);
   }
 
   async function reset() {
     S = await api("/api/mesh/reset", {});
     pos = Object.fromEntries(S.nodes.map(n => [n.name, [n.lat, n.lon]]));
-    links = S.links; known = {}; selected = null;
+    links = S.links; known = {}; selected = null; route = null;
     $("#mx-log").textContent = "";
     $("#mx-inspect").textContent = "";
     add($("#mx-inspect"), el("h3", null, "Inspect a device"), el("p", "mute", "Click a person on the map."));

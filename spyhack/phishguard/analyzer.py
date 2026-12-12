@@ -18,10 +18,13 @@ Checks fall into five families:
 from __future__ import annotations
 
 import ipaddress
+import os
 import re
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
+from email.errors import HeaderParseError
+from email.header import decode_header, make_header
 from email.utils import getaddresses, parseaddr
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
@@ -36,6 +39,7 @@ from ..common.domains import (
 )
 from ..common.findings import Report
 
+MAX_EMAIL_BYTES = 10 * 1024 * 1024  # larger input is truncated, keeping analysis time bounded
 URL_RE = re.compile(r"""\b(?:https?://|www\.)[^\s<>"'()]+""", re.I)
 DOMAIN_IN_TEXT_RE = re.compile(r"\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b", re.I)
 
@@ -118,6 +122,11 @@ class _LinkExtractor(HTMLParser):
             self._text.append(data)
 
 
+def _a(noun: str) -> str:
+    """'a typosquat', 'an IDN homoglyph'."""
+    return ("an " if noun[:1].lower() in "aeiou" or noun.startswith(("IDN", "HTML", "SMS")) else "a ") + noun
+
+
 def _host(url: str) -> str:
     if url.lower().startswith("www."):
         url = "http://" + url
@@ -125,6 +134,31 @@ def _host(url: str) -> str:
         return (urlsplit(url).hostname or "").lower()
     except ValueError:
         return ""
+
+
+def _hall(msg, name: str) -> list[str]:
+    """All values of a header, decoded, WITHOUT the stdlib's structured parser.
+
+    The structured header parser in ``email.headerregistry`` raises on some malformed
+    address lists (found by our fuzz tests), so we read the raw values and decode
+    RFC 2047 encoded-words ourselves, falling back to the raw text.
+    """
+    out = []
+    for k, v in msg.raw_items():
+        if k.lower() != name.lower():
+            continue
+        v = re.sub(r"\r?\n[ \t]+", " ", str(v)).strip()
+        try:
+            v = str(make_header(decode_header(v)))
+        except (ValueError, LookupError, UnicodeError, HeaderParseError):
+            pass
+        out.append(v)
+    return out
+
+
+def _h(msg, name: str, default: str = "") -> str:
+    vals = _hall(msg, name)
+    return vals[0] if vals else default
 
 
 def _domain_of(addr: str) -> str:
@@ -148,26 +182,41 @@ def _bodies(msg: EmailMessage) -> tuple[str, str]:
     return "\n".join(plain), "\n".join(html)
 
 
-def _auth_results(msg: EmailMessage) -> dict[str, str]:
+def _auth_results(msg: EmailMessage, trusted_authserv: str | None = None) -> tuple[dict[str, str], list[str]]:
+    """SPF/DKIM/DMARC outcomes from Authentication-Results (RFC 8601).
+
+    Anyone can write an Authentication-Results header into an email before sending it. Only the
+    one added by *your* receiving server is meaningful. With ``trusted_authserv`` set (the
+    authserv-id your server writes, e.g. ``mx.acme.co.uk``), headers from any other authserv-id
+    are ignored and returned in the second list so they can be reported.
+    """
     results: dict[str, str] = {}
-    for header in msg.get_all("Authentication-Results", []) or []:
+    ignored: list[str] = []
+    for header in _hall(msg, "Authentication-Results"):
+        authserv = str(header).split(";", 1)[0].strip().split()[0].lower() if str(header).strip() else ""
+        if trusted_authserv and authserv != trusted_authserv.lower():
+            ignored.append(authserv or "(blank)")
+            continue
         for mech in ("spf", "dkim", "dmarc"):
             m = re.search(rf"\b{mech}=(\w+)", str(header), re.I)
             if m and mech not in results:
                 results[mech] = m.group(1).lower()
-    if "spf" not in results and msg.get("Received-SPF"):
-        results["spf"] = str(msg["Received-SPF"]).split()[0].lower()
-    return results
+    if "spf" not in results and _h(msg, "Received-SPF").split() and not trusted_authserv:
+        results["spf"] = _h(msg, "Received-SPF").split()[0].lower()
+    return results, ignored
 
 
-def analyze_message(msg: EmailMessage) -> Report:
-    subject = str(msg.get("Subject", "(no subject)"))
+TRUSTED_AUTHSERV = os.environ.get("SPYHACK_AUTHSERV") or None
+
+
+def analyze_message(msg: EmailMessage, trusted_authserv: str | None = None) -> Report:
+    subject = _h(msg, "Subject", "(no subject)")
     report = Report(subject=f"Email: {subject}")
-    from_name, from_addr = parseaddr(str(msg.get("From", "")))
+    from_name, from_addr = parseaddr(_h(msg, "From"))
     from_dom = _domain_of(from_addr)
     report.meta.update(from_name=from_name, from_address=from_addr, subject=subject)
 
-    _check_sender(msg, report, from_name, from_addr, from_dom)
+    _check_sender(msg, report, from_name, from_addr, from_dom, trusted_authserv or TRUSTED_AUTHSERV)
     plain, html = _bodies(msg)
     extractor = _LinkExtractor()
     if html:
@@ -188,19 +237,34 @@ def analyze_message(msg: EmailMessage) -> Report:
     return report
 
 
-def analyze_email(raw: bytes | str) -> Report:
+def analyze_email(raw: bytes | str, trusted_authserv: str | None = None) -> Report:
     if isinstance(raw, str):
         raw = raw.encode("utf-8", "replace")
-    msg = BytesParser(policy=policy.default).parsebytes(raw)
-    return analyze_message(msg)  # type: ignore[arg-type]
+    msg = BytesParser(policy=policy.default).parsebytes(raw[:MAX_EMAIL_BYTES])
+    try:
+        return analyze_message(msg, trusted_authserv)  # type: ignore[arg-type]
+    except Exception as e:  # noqa: BLE001: a hostile email must never crash the tool
+        report = Report(subject="Email: (could not be fully parsed)")
+        report.add("unparseable", "high", "This email is malformed",
+                   "PhishGuard could not fully read this email's structure. Legitimate mail software produces "
+                   "well-formed messages; broken ones are sometimes crafted to slip past filters. Treat it with "
+                   "caution and report it if unsure.", f"{type(e).__name__}")
+        return report
 
 
 # --------------------------------------------------------------------- sender
 
 
-def _check_sender(msg, report: Report, from_name: str, from_addr: str, from_dom: str) -> None:
-    auth = _auth_results(msg)
+def _check_sender(msg, report: Report, from_name: str, from_addr: str, from_dom: str,
+                  trusted_authserv: str | None = None) -> None:
+    auth, ignored = _auth_results(msg, trusted_authserv)
     report.meta["authentication"] = auth
+    report.meta["authserv_trusted"] = trusted_authserv
+    if ignored:
+        report.add("foreign-auth-results", "medium", "Authentication results from a server that isn't yours",
+                   f"This email carries authentication results written by '{ignored[0]}', not by your mail server "
+                   f"('{trusted_authserv}'). Attackers add fake 'pass' results to look trustworthy, so they were "
+                   "ignored.", ", ".join(ignored[:3]))
     if auth.get("dmarc") in {"fail", "reject", "quarantine"}:
         report.add("dmarc", "high", "DMARC check failed",
                    "The sending server is not authorised to send for this domain: the 'From' address is "
@@ -220,12 +284,12 @@ def _check_sender(msg, report: Report, from_name: str, from_addr: str, from_dom:
     imp = check_impersonation(from_dom)
     if imp:
         report.add("sender-lookalike", "critical", f"Sender domain imitates {imp.brand}",
-                   f"The email claims to come from '{from_dom}', a {imp.technique} of the real domain "
+                   f"The email claims to come from '{from_dom}', {_a(imp.technique)} of the real domain "
                    f"'{imp.brand_domain}'. {imp.detail}.", from_addr)
 
     # Mailing lists (RFC 2369/2919 List-Id, List-Post) legitimately rewrite Reply-To and the envelope sender.
-    is_list = bool(msg.get("List-Id") or msg.get("List-Post"))
-    reply_to = [] if is_list else [a for _, a in getaddresses([str(h) for h in msg.get_all("Reply-To", []) or []])]
+    is_list = bool(_h(msg, "List-Id") or _h(msg, "List-Post"))
+    reply_to = [] if is_list else [a for _, a in getaddresses(_hall(msg, "Reply-To"))]
     for addr in reply_to:
         rdom = _domain_of(addr)
         if rdom and from_dom and registrable(rdom) != registrable(from_dom):
@@ -233,7 +297,7 @@ def _check_sender(msg, report: Report, from_name: str, from_addr: str, from_dom:
                        "Hitting 'reply' would send your answer somewhere other than the apparent sender, a "
                        "common trick in invoice and CEO fraud.", f"From {from_dom} -> Reply-To {rdom}")
 
-    rp = parseaddr(str(msg.get("Return-Path", "")))[1]
+    rp = parseaddr(_h(msg, "Return-Path"))[1]
     rp_dom = _domain_of(rp)
     if rp_dom and from_dom and registrable(rp_dom) != registrable(from_dom) and auth.get("dmarc") != "pass":
         report.add("return-path", "info", "Envelope sender differs from From address",
@@ -243,7 +307,7 @@ def _check_sender(msg, report: Report, from_name: str, from_addr: str, from_dom:
 
     # "IT department" impersonation: the display name or subject uses *your own* organisation's domain,
     # but the message comes from somewhere else ("monkey.org Server Admin" <info@random.example>).
-    rcpt = [_domain_of(a) for _, a in getaddresses([str(h) for h in msg.get_all("To", []) or []])]
+    rcpt = [_domain_of(a) for _, a in getaddresses(_hall(msg, "To"))]
     rcpt_doms = {registrable(d) for d in rcpt if d} - {registrable(from_dom)} if from_dom else set()
     for rd in sorted(rcpt_doms):
         if re.search(rf"(?<![\w.-]){re.escape(rd)}(?![\w-])", from_name or "", re.I):
@@ -252,7 +316,7 @@ def _check_sender(msg, report: Report, from_name: str, from_addr: str, from_dom:
                        "an outside address. Fake 'IT support' or 'mail server' notices use this trick.",
                        f"'{from_name}' <{from_addr}>")
             break
-        subj = str(msg.get("Subject", ""))
+        subj = _h(msg, "Subject")
         if re.search(rf"[\w.+-]+@{re.escape(rd)}\b", subj, re.I):
             report.add("recipient-in-subject", "medium", "Subject line contains your email address",
                        "Automated phishing kits paste the victim's address into the subject to look "

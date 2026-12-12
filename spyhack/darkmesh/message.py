@@ -53,14 +53,35 @@ def make(identity: Identity, mtype: str, body: dict, ttl: int | None = None, now
     return env
 
 
+PAD_BLOCK = 256  # DM plaintext is padded to a multiple of this, so ciphertext size leaks only a size bucket
+
+
+def pad(data: bytes) -> bytes:
+    """2-byte length prefix + data + zero padding up to the next PAD_BLOCK boundary."""
+    total = -(-(len(data) + 2) // PAD_BLOCK) * PAD_BLOCK
+    return len(data).to_bytes(2, "big") + data + bytes(total - len(data) - 2)
+
+
+def unpad(data: bytes) -> bytes:
+    n = int.from_bytes(data[:2], "big")
+    if n > len(data) - 2:
+        raise ValueError("bad padding")
+    return data[2:2 + n]
+
+
+def _clip(text: str, limit: int) -> bytes:
+    """UTF-8 encode, cut to ``limit`` bytes without splitting a character."""
+    return text.encode()[:limit].decode("utf-8", "ignore").encode()
+
+
 def make_dm(identity: Identity, to_id: str, to_enc_pub: str, text: str, now: float | None = None) -> dict:
     aad = f"{identity.node_id}>{to_id}".encode()
-    return make(identity, "dm", {"to": to_id, "sealed": seal(text.encode(), to_enc_pub, aad)}, now=now)
+    return make(identity, "dm", {"to": to_id, "sealed": seal(pad(_clip(text, 4000)), to_enc_pub, aad)}, now=now)
 
 
 def open_dm(env: dict, identity: Identity) -> str:
     aad = f"{env['from']}>{identity.node_id}".encode()
-    return unseal(env["body"]["sealed"], identity, aad).decode()
+    return unpad(unseal(env["body"]["sealed"], identity, aad)).decode()
 
 
 def validate(env: dict, now: float | None = None) -> str | None:

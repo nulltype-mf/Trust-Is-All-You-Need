@@ -20,6 +20,8 @@ localhost ``Host`` header (defeats DNS-rebinding and simple cross-site POSTs).
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
@@ -30,14 +32,15 @@ from ..darkmesh.demo import MeshDemo
 from ..phishguard import analyze_email
 from ..truthlens.credibility import VERDICT_KW, analyze_text
 from ..truthlens.demo import TruthDemo
+from ..truthlens.media import analyze_upload
 
-MAX_BODY = 2 * 1024 * 1024
+MAX_BODY = 40 * 1024 * 1024  # base64 of a ~30 MB file: images and short clips from judges
 STATIC = {"app.css": "text/css", "app.js": "text/javascript", "phish.js": "text/javascript",
           "truth.js": "text/javascript", "mesh.js": "text/javascript"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 SAMPLES = Path(__file__).resolve().parents[2] / "samples"  # present in a source checkout
-SAMPLE_KINDS = {"emails": ".eml", "articles": ".txt"}
+SAMPLE_KINDS = {"emails": ".eml", "articles": ".txt", "media": ""}
 
 _mesh: MeshDemo | None = None
 _truth: TruthDemo | None = None
@@ -65,12 +68,14 @@ def list_samples() -> dict:
     out = {}
     for kind, ext in SAMPLE_KINDS.items():
         d = SAMPLES / kind
-        out[kind] = sorted(p.name for p in d.glob("*" + ext)) if d.is_dir() else []
+        out[kind] = sorted(p.name for p in d.glob("*" + ext) if p.is_file()) if d.is_dir() else []
     return out
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "spyhack"
+    protocol_version = "HTTP/1.1"  # persistent connections; every response sets Content-Length
+    timeout = 30  # idle keep-alive connections are closed
 
     # ----------------------------------------------------------------- output
     def _send(self, data: bytes, ctype: str, code: int = 200) -> None:
@@ -110,7 +115,11 @@ class Handler(BaseHTTPRequestHandler):
             if kind not in SAMPLE_KINDS or name not in list_samples().get(kind, []):
                 self._json({"error": "unknown sample"}, 404)
                 return
-            self._json({"name": name, "text": (SAMPLES / kind / name).read_text(encoding="utf-8", errors="replace")})
+            raw = (SAMPLES / kind / name).read_bytes()
+            if kind == "media":
+                self._json({"name": name, "b64": base64.b64encode(raw).decode()})
+            else:
+                self._json({"name": name, "text": raw.decode("utf-8", errors="replace")})
         elif path == "/api/truth/demo":
             self._json(truth_demo().scenario(q.get("s", "genuine")))
         elif path == "/api/mesh/state":
@@ -126,16 +135,21 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ POST
     def do_POST(self) -> None:
         if not self._host_ok():
+            self.close_connection = True  # body left unread: never reuse this connection
             self._json({"error": "bad host"}, 403)
             return
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            self.close_connection = True
             self._json({"error": "JSON required"}, 415)
             return
         length = int(self.headers.get("Content-Length") or 0)
         if length > MAX_BODY:
+            self.close_connection = True  # unread body: don't reuse this connection
             self._json({"error": "input too large"}, 413)
             return
         try:
+            if length < 0:
+                raise ValueError
             body = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError
@@ -144,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             self._route(body)
-        except (KeyError, LookupError, ValueError, TypeError) as e:
+        except (KeyError, LookupError, ValueError, TypeError, binascii.Error) as e:
             self._json({"error": str(e).strip("'\"") or "bad request"}, 400)
 
     def _route(self, body: dict) -> None:
@@ -158,6 +172,15 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/truth":
             report = analyze_text(str(body.get("text", "")), source_url=body.get("url") or None)
             self._json({**report.to_dict(**VERDICT_KW), "text": str(body.get("text", ""))})
+        elif path == "/api/truth/file":
+            data = base64.b64decode(str(body.get("b64", "")), validate=True)
+            if not data:
+                raise ValueError("empty file")
+            manifest = body.get("manifest")
+            if isinstance(manifest, str) and manifest.strip():
+                manifest = json.loads(manifest)
+            self._json(analyze_upload(data, str(body.get("name", "file"))[:120],
+                                      manifest if isinstance(manifest, dict) else None, truth_demo().trust))
         elif path == "/api/mesh/reset":
             mesh().reset()
             self._json(mesh().state())

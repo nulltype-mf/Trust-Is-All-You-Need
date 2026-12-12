@@ -17,6 +17,7 @@ from __future__ import annotations
 import codecs
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 
 # Brands commonly impersonated in UK phishing campaigns (plus news outlets
 # used by TruthLens). Registrable domain -> display name.
@@ -89,6 +90,7 @@ SHORTENERS = {
 }
 
 
+@lru_cache(maxsize=8192)  # pure function; brand-side values repeat on every call
 def decode_idn(host: str) -> str:
     """Turn ``xn--pypal-4ve.com`` into its Unicode form so homoglyphs are visible."""
     out = []
@@ -110,11 +112,13 @@ def registrable(host: str) -> str:
     return ".".join(parts[-2:])
 
 
+@lru_cache(maxsize=8192)  # pure function; brand-side values repeat on every call
 def label_of(domain: str) -> str:
     """Brand-bearing label of a registrable domain: ``amazon.co.uk`` -> ``amazon``."""
     return registrable(domain).split(".")[0]
 
 
+@lru_cache(maxsize=8192)  # pure function; brand-side values repeat on every call
 def skeleton(text: str) -> str:
     """Visual skeleton: two strings with the same skeleton look the same to a human."""
     s = unicodedata.normalize("NFKD", text.lower())
@@ -125,6 +129,7 @@ def skeleton(text: str) -> str:
     return s.replace("-", "").replace("_", "")
 
 
+@lru_cache(maxsize=8192)  # pure function; brand-side values repeat on every call
 def levenshtein(a: str, b: str) -> int:
     if a == b:
         return 0

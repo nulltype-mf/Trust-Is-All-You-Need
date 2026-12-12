@@ -1,0 +1,111 @@
+{
+ "headlines": {
+  "dev": {
+   "n": 16117,
+   "v1": {
+    "threshold": 1,
+    "tp": 460,
+    "fp": 213,
+    "tn": 7865,
+    "fn": 7579,
+    "precision": 0.6835066864784547,
+    "recall": 0.05722104739395447,
+    "fpr": 0.026367912849715278,
+    "f1": 0.10560146923783285,
+    "accuracy": 0.5165353353601787
+   },
+   "v2": {
+    "threshold": 1,
+    "tp": 6230,
+    "fp": 387,
+    "tn": 7691,
+    "fn": 1809,
+    "precision": 0.9415142813964033,
+    "recall": 0.7749720114442095,
+    "fpr": 0.047907897994553104,
+    "f1": 0.8501637554585153,
+    "accuracy": 0.8637463547806664
+   },
+   "auc": 0.8645627463983839
+  },
+  "test": {
+   "n": 15883,
+   "v1": {
+    "threshold": 1,
+    "tp": 455,
+    "fp": 226,
+    "tn": 7697,
+    "fn": 7505,
+    "precision": 0.6681350954478708,
+    "recall": 0.0571608040201005,
+    "fpr": 0.02852454878202701,
+    "f1": 0.1053118851984724,
+    "accuracy": 0.513253163759995
+   },
+   "v2": {
+    "threshold": 1,
+    "tp": 6138,
+    "fp": 401,
+    "tn": 7522,
+    "fn": 1822,
+    "precision": 0.9386756384768313,
+    "recall": 0.771105527638191,
+    "fpr": 0.050612141865455006,
+    "f1": 0.8466790813159529,
+    "accuracy": 0.860039035446704
+   },
+   "auc": 0.8611869139969694
+  }
+ },
+ "liar": {
+  "n": 802,
+  "auc_false_vs_true": 0.4868325705568268,
+  "flag_rate": {
+   "true": 0.004739336492890996,
+   "false": 0.008,
+   "half-true": 0.00749063670411985,
+   "pants-fire": 0.0,
+   "barely-true": 0.009345794392523364,
+   "mostly-true": 0.008032128514056224
+  },
+  "counts": {
+   "true": 211,
+   "false": 250,
+   "half-true": 267,
+   "pants-fire": 92,
+   "barely-true": 214,
+   "mostly-true": 249
+  }
+ },
+ "provenance": {
+  "trials": 5000,
+  "content_mutations": {
+   "TAMPERED": 5000
+  },
+  "per_kind": {
+   "flip one bit": {
+    "TAMPERED": 834
+   },
+   "change one byte": {
+    "TAMPERED": 834
+   },
+   "delete one byte": {
+    "TAMPERED": 833
+   },
+   "insert one byte": {
+    "TAMPERED": 833
+   },
+   "truncate": {
+    "TAMPERED": 833
+   },
+   "append": {
+    "TAMPERED": 833
+   }
+  },
+  "manifest_field_edits": {
+   "INVALID": 8
+  },
+  "impostor": "UNTRUSTED",
+  "benign_reencode": "TAMPERED"
+ }
+}
