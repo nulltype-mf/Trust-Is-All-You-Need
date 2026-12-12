@@ -1056,4 +1056,5 @@ QA.md                    expected judge questions and our answers
 
 ## Team
 
-Built at Spyhack 2026.
+Martin Donadini, Mason Fung, Radin Khalaj (Shawarma Police)
+Built at Spyhack 2026
